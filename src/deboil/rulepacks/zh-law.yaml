@@ -1,0 +1,33 @@
+name: zh-law
+version: 1
+languages: [zh]
+description: Chinese laws and regulations - law titles, article, paragraph and item references
+protect:
+  - name: law_title
+    pattern: '《[^《》\n]{2,40}》'
+    examples: ["《中华人民共和国建筑法》", "《建设工程质量管理条例》"]
+  - name: article_reference
+    pattern: '第[一二三四五六七八九十百零〇\d]+条(?:第[一二三四五六七八九十\d]+款)?(?:第[一二三四五六七八九十\d]+项)?'
+    examples: ["第十二条", "第12条第二款", "第三十五条第一款第三项"]
+  - name: document_number
+    pattern: '[〔\[(]\d{4}[〕\])]第?\d+号'
+    examples: ["〔2019〕12号", "[2020]第45号"]
+atomic:
+  - name: date
+    pattern: '\d{4}年\d{1,2}月\d{1,2}日'
+    examples: ["2026年12月18日"]
+  - name: duration
+    pattern: '[一二三四五六七八九十百\d]+(?:个?(?:工作日|日|天|月|年)(?:以内|内)|个(?:工作日|月|年))'
+    examples: ["十五日内", "三个月", "30个工作日以内"]
+split:
+  - name: article
+    pattern: '(?m)^\s*第[一二三四五六七八九十百零〇\d]+条'
+  - name: chapter
+    pattern: '(?m)^\s*第[一二三四五六七八九十百零〇\d]+章'
+tests:
+  should_match:
+    - "依照《中华人民共和国建筑法》第六十四条的规定"
+    - "自2026年12月18日起施行"
+  should_not_match:
+    - "处一万元以上五万元以下的罚款"
+    - "逾期不改正的"

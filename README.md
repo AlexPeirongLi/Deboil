@@ -58,7 +58,8 @@ unchanged, and the LLM always gets the original text.
 Rule packs are YAML files that say what must never be hidden (`protect`: standard
 codes, article references), what is hidden only as a whole (`atomic`: amounts,
 dates), where sections start (`split`), and phrases to keep (`allow`). Built-in packs:
-`generic` (the default), `zh-standards`, `pt-law`. Run `deboil packs` to list them,
+`generic` (the default), `zh-standards`, `zh-law`, `pt-law`, `eu-law`,
+`en-contracts` and `finance`. Run `deboil packs` to list them,
 or pass your own file with `--protect my-pack.yaml`.
 
 ## License

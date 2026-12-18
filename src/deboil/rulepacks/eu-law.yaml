@@ -1,0 +1,37 @@
+name: eu-law
+version: 1
+languages: [en]
+description: EU legal acts in English - regulations, directives, decisions, articles and OJ references
+protect:
+  - name: legal_act
+    pattern: '\b(?:Regulation|Directive|Decision|Implementing Regulation|Delegated Regulation)\s+(?:\((?:EU|EC|EEC|Euratom)\)\s+)?(?:No\s+)?\d{1,4}/\d{1,4}(?:/(?:EU|EC|EEC))?'
+    examples:
+      - "Regulation (EU) 2016/679"
+      - "Directive 2014/24/EU"
+      - "Regulation (EC) No 1907/2006"
+  - name: article_reference
+    pattern: '\bArticles?\s+\d+[a-z]?(?:\(\d+[a-z]?\))*(?:\([a-z]\))*'
+    examples: ["Article 5(1)(a)", "Article 17", "Articles 12"]
+  - name: official_journal
+    pattern: '\bOJ\s+[LC]\s+\d+(?:\s?[A-Z])?,\s+\d{1,2}\.\d{1,2}\.\d{4},\s+p\.\s+\d+'
+    examples: ["OJ L 119, 4.5.2016, p. 1"]
+  - name: celex
+    pattern: '\b[1-9]\d{4}[A-Z]{1,2}\d{4}\b'
+    examples: ["32016R0679", "32014L0024"]
+atomic:
+  - name: written_date
+    pattern: '\b\d{1,2}\s+(?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{4}'
+    examples: ["4 May 2016", "25 May 2018"]
+  - name: euro_amount
+    pattern: '(?:EUR|€)\s?\d+(?:[ ,]\d{3})*(?:\s(?:million|billion))?'
+    examples: ["EUR 20 000 000", "EUR 10 million", "€500"]
+split:
+  - name: article
+    pattern: '(?m)^\s*Article\s+\d+[a-z]?\s*$'
+tests:
+  should_match:
+    - "as referred to in Article 6(1) of Regulation (EU) 2016/679"
+    - "fines up to EUR 20 000 000"
+  should_not_match:
+    - "EUR 20 000 000"
+    - "shall apply from 25 May 2018"
