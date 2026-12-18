@@ -60,3 +60,10 @@ def test_reciprocal_rank_fusion():
     assert [item for item, _ in fused] == ["a", "b", "c", "d"]
     assert fused[0][1] == pytest.approx(1 / 61 + 1 / 62)
     assert reciprocal_rank_fusion([]) == []
+
+
+def test_missing_framework_message():
+    from deboil.embed import require
+
+    with pytest.raises(ImportError, match=r'pip install "deboil\[langchain\]"'):
+        require("langchain-core", "langchain")
