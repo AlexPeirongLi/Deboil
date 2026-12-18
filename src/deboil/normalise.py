@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import unicodedata
 from dataclasses import dataclass
+from functools import lru_cache
 
 import regex
 
@@ -42,14 +43,13 @@ class NormalisedText:
 
 
 def _lower_one(character: str) -> str:
-    """Lowercase one character, keeping it unchanged if lowercasing changes its length.
-
-    A few characters (for example "İ") lowercase to two characters. Keeping them as
-    they are keeps ``cased`` and ``lowered`` the same length, so one offset map
-    serves both.
-    """
     lowered = character.lower()
     return lowered if len(lowered) == 1 else character
+
+
+@lru_cache(maxsize=65536)
+def _nfkc(cluster: str) -> str:
+    return unicodedata.normalize("NFKC", cluster)
 
 
 def normalise(text: str) -> NormalisedText:
@@ -57,16 +57,25 @@ def normalise(text: str) -> NormalisedText:
 
     Normalisation runs per grapheme cluster (a base character plus its combining
     marks), so "e" + U+0301 and the precomposed "é" give the same result. Every
-    output character maps to the first original character of its cluster.
+    output character maps back to the whole cluster it came from. Lowercasing that
+    would change the length of the text (for example "İ") is skipped for those
+    characters, so the cased and lowercased text share one offset map.
     """
-    cased: list[str] = []
-    starts: list[int] = []
-    ends: list[int] = []
-    for cluster in GRAPHEME.finditer(text):
-        for part in unicodedata.normalize("NFKC", cluster.group()):
-            cased.append(part)
-            starts.append(cluster.start())
-            ends.append(cluster.end())
-    cased_text = "".join(cased)
-    lowered_text = "".join(_lower_one(character) for character in cased)
+    if text.isascii() and "\r\n" not in text:
+        cased_text = text
+        starts: list[int] | range = range(len(text))
+        ends: list[int] | range = range(1, len(text) + 1)
+    else:
+        cased: list[str] = []
+        starts, ends = [], []
+        for cluster in GRAPHEME.finditer(text):
+            start, end = cluster.span()
+            normalised = _nfkc(cluster.group())
+            cased.append(normalised)
+            starts.extend([start] * len(normalised))
+            ends.extend([end] * len(normalised))
+        cased_text = "".join(cased)
+    lowered_text = cased_text.lower()
+    if len(lowered_text) != len(cased_text):
+        lowered_text = "".join(_lower_one(character) for character in cased_text)
     return NormalisedText(text, cased_text, lowered_text, tuple(starts), tuple(ends))
