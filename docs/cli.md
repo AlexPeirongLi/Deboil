@@ -1,0 +1,43 @@
+# Command line
+
+| Command | What it does |
+| --- | --- |
+| `deboil scan PATH` | Report in the terminal, as JSON or as one HTML file |
+| `deboil clean PATH --out OUT` | Writes hard text as JSONL (id, text, hard_text, share, spans) or one .txt per section |
+| `deboil fit PATH --model m.deboil` | Saves the model; the other commands accept `--model` |
+| `deboil search PATH "question" --compare` | Plain BM25 and deboil side by side |
+| `deboil allow "phrase" --pack my.yaml` | Adds a phrase that must never be hidden |
+| `deboil packs` | Lists the built-in rule packs |
+
+## Input
+
+- a folder of `.txt` or `.md` files (one section per file unless you split);
+- a `.jsonl` file, text in `text` or `--text-field NAME`, id in `id`;
+- a `.csv` file, text in `text` or `--column NAME`, id in `id`.
+
+Files are read as UTF-8; a byte-order mark is ignored. Convert PDF and Word
+files first, for example with docling, pymupdf or markitdown.
+
+## Splitting
+
+`--split none | paragraph | heading | article | regex:PATTERN`
+
+`article` uses the `split` patterns of the loaded rule packs (第X条, Artigo X.º).
+`heading` splits at Markdown headings.
+
+## Scan options
+
+- `--format terminal | json | html` (`html` needs `--out`)
+- `--fail-above SHARE`: exit with code 3 if the mean boilerplate share is above
+  SHARE, for use in CI
+- `--redact`: show only phrases and counts, no section text
+- `--protect PACK`: repeat for several packs; built-in names or .yaml files
+
+## Exit codes
+
+| Code | Meaning |
+| --- | --- |
+| 0 | OK |
+| 1 | Error (unreadable input, bad rule pack, ...) |
+| 2 | Wrong usage |
+| 3 | `--fail-above` limit passed |

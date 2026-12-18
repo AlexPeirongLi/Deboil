@@ -1,0 +1,56 @@
+site_name: deboil
+site_description: Dampen repeated boilerplate wording for search and clustering.
+repo_url: https://github.com/AlexPeirongLi/deboil
+repo_name: AlexPeirongLi/deboil
+edit_uri: edit/main/docs/
+exclude_docs: |
+  DESIGN.md
+
+theme:
+  name: material
+  features:
+    - content.code.copy
+    - navigation.sections
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      toggle:
+        icon: material/weather-night
+        name: Dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      toggle:
+        icon: material/weather-sunny
+        name: Light mode
+
+markdown_extensions:
+  - admonition
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.superfences
+  - pymdownx.snippets:
+      base_path: ["."]
+      check_paths: true
+
+plugins:
+  - search
+  - mkdocstrings:
+      handlers:
+        python:
+          paths: [src]
+          options:
+            show_source: false
+            members_order: source
+            show_root_heading: true
+
+nav:
+  - Home: index.md
+  - Quick start: quickstart.md
+  - How it works: how-it-works.md
+  - Command line: cli.md
+  - Rule packs: rule-packs.md
+  - Frameworks: frameworks.md
+  - When not to use deboil: when-not-to-use.md
+  - API reference: api.md
+  - Changelog: changelog.md

@@ -1,0 +1,17 @@
+# Changelog
+
+All notable changes are listed here. Versions follow [Semantic Versioning](https://semver.org/);
+0.x releases may change the API.
+
+## Unreleased
+
+### Added
+
+- Boilerplate detection with character 6-grams and an automatic threshold.
+- Rule packs with protect, atomic, split, allow and tests; built-in `generic`,
+  `zh-standards` and `pt-law`.
+- Masks, hard text and soft BM25 (Lucene form, sparse score storage).
+- Phrase families, confusable pairs, similarity matrix and reciprocal rank fusion.
+- Command-line tool: `scan` (terminal, JSON, HTML), `clean`, `fit`, `search`,
+  `allow`, `packs`.
+- LangChain and LlamaIndex adapters.

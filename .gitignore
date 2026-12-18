@@ -16,3 +16,4 @@ htmlcov/
 .cache/
 /data/
 *.deboil
+site/

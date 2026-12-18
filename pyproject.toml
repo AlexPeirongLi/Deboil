@@ -49,6 +49,7 @@ dev = [
     "types-PyYAML",
     "bm25s>=0.2",
 ]
+docs = ["mkdocs-material>=9.5", "mkdocstrings[python]>=0.26"]
 all = ["deboil[cjk,eval,langchain,llamaindex]"]
 
 [project.scripts]
@@ -57,6 +58,8 @@ deboil = "deboil.cli:main"
 [project.urls]
 Homepage = "https://github.com/AlexPeirongLi/deboil"
 Issues = "https://github.com/AlexPeirongLi/deboil/issues"
+Documentation = "https://alexpeirongli.github.io/deboil/"
+Changelog = "https://github.com/AlexPeirongLi/deboil/blob/main/CHANGELOG.md"
 
 [tool.hatch.version]
 source = "vcs"
