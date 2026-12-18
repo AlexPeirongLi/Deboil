@@ -14,6 +14,7 @@ from deboil.mask import Mask
 from deboil.model import Deboil, DeboilWarning
 from deboil.phrases import PhraseFamily, phrase_families
 from deboil.protect import RulePackWarning, builtin_pack_names, load_rulepacks
+from deboil.report import ScanReport
 from deboil.score import Hit, SoftBM25
 
 try:
@@ -39,6 +40,7 @@ __all__ = [
     "PhraseFamily",
     "RulePackError",
     "RulePackWarning",
+    "ScanReport",
     "SoftBM25",
     "TooFewSectionsError",
     "__version__",

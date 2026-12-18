@@ -1,0 +1,135 @@
+import json
+import shutil
+from pathlib import Path
+
+import pytest
+import yaml
+from typer.testing import CliRunner
+
+from deboil import Deboil
+from deboil.cli import app
+
+EXAMPLES = Path(__file__).resolve().parent.parent / "examples"
+runner = CliRunner()
+
+
+@pytest.fixture
+def portuguese(tmp_path):
+    path = tmp_path / "obras.jsonl"
+    shutil.copy(EXAMPLES / "obras-pt.jsonl", path)
+    return path
+
+
+def run(*arguments):
+    return runner.invoke(app, [str(argument) for argument in arguments])
+
+
+def test_scan_terminal(portuguese):
+    result = run("scan", portuguese, "--top", "3")
+    assert result.exit_code == 0, result.output
+    assert "40 sections" in result.output
+    assert "Phrase families" in result.output
+
+
+def test_scan_json_to_file_and_redact(portuguese, tmp_path):
+    out = tmp_path / "report.json"
+    result = run("scan", portuguese, "--format", "json", "--out", out, "--redact")
+    assert result.exit_code == 0, result.output
+    data = json.loads(out.read_text(encoding="utf-8"))
+    assert data["section_count"] == 40
+    assert "hard_text" not in data["sections"][0]
+
+
+def test_scan_json_to_stdout(portuguese):
+    result = run("scan", portuguese, "--format", "json")
+    assert json.loads(result.stdout)["threshold"] == 8
+
+
+def test_scan_fail_above_exits_with_three(portuguese):
+    assert run("scan", portuguese, "--fail-above", "0.05").exit_code == 3
+    assert run("scan", portuguese, "--fail-above", "0.9").exit_code == 0
+
+
+def test_wrong_usage_exits_with_two(portuguese):
+    assert run("scan", portuguese, "--format", "pdf").exit_code == 2
+    assert run("search", portuguese, "q", "--preview", "both").exit_code == 2
+    assert run("scan").exit_code == 2
+
+
+def test_errors_exit_with_one(tmp_path):
+    result = run("scan", tmp_path / "missing.jsonl")
+    assert result.exit_code == 1
+    assert "does not exist" in result.output
+
+
+def test_fit_then_reuse_model(portuguese, tmp_path):
+    model = tmp_path / "model.deboil"
+    assert run("fit", portuguese, "--model", model).exit_code == 0
+    assert Deboil.load(model).threshold == 8
+    result = run("scan", portuguese, "--model", model, "--format", "json")
+    assert json.loads(result.stdout)["threshold"] == 8
+
+
+def test_clean_to_jsonl(portuguese, tmp_path):
+    out = tmp_path / "clean.jsonl"
+    assert run("clean", portuguese, "--out", out).exit_code == 0
+    rows = [json.loads(line) for line in out.read_text(encoding="utf-8").splitlines()]
+    assert len(rows) == 40
+    penalty = rows[32]
+    assert set(penalty) == {"id", "text", "hard_text", "share", "spans"}
+    assert penalty["hard_text"] == "andaimes"
+
+
+def test_clean_to_folder(portuguese, tmp_path):
+    out = tmp_path / "clean"
+    assert run("clean", portuguese, "--out", out, "--split", "none").exit_code == 0
+    files = sorted(out.iterdir())
+    assert len(files) == 40
+    assert files[0].name.startswith("00000_rule_0")
+
+
+def test_search_compare(portuguese):
+    result = run(
+        "search", portuguese, "qual a coima se o empreiteiro não verificar as andaimes", "--compare"
+    )
+    assert result.exit_code == 0, result.output
+    assert "plain BM25" in result.output
+    assert "deboil (soft)" in result.output
+    assert "boilerplate" in result.output
+
+
+def test_search_original_preview_with_protect(portuguese):
+    result = run("search", portuguese, "andaimes", "--preview", "original", "--protect", "pt-law")
+    assert result.exit_code == 0, result.output
+    assert "O empreiteiro" in result.output
+
+
+def test_small_collection_warns(tmp_path):
+    path = tmp_path / "few.jsonl"
+    rows = [{"text": f"the shared clause applies here to item {number}"} for number in range(6)]
+    path.write_text("\n".join(json.dumps(row) for row in rows), encoding="utf-8")
+    result = run("fit", path, "--model", tmp_path / "m.deboil")
+    assert result.exit_code == 0
+    assert "only 6 sections" in result.output
+
+
+def test_allow_creates_and_extends_a_pack(tmp_path):
+    pack = tmp_path / "mine.yaml"
+    assert run("allow", "ordem de trabalhos", "--pack", pack).exit_code == 0
+    assert run("allow", "ordem de trabalhos", "--pack", pack).exit_code == 0
+    assert run("allow", "livro de obra", "--pack", pack).exit_code == 0
+    data = yaml.safe_load(pack.read_text(encoding="utf-8"))
+    assert data == {"name": "mine", "version": 1, "allow": ["ordem de trabalhos", "livro de obra"]}
+
+
+def test_allow_rejects_a_file_that_is_not_a_pack(tmp_path):
+    pack = tmp_path / "list.yaml"
+    pack.write_text("- a\n- b\n", encoding="utf-8")
+    assert run("allow", "phrase", "--pack", pack).exit_code == 1
+
+
+def test_packs_lists_builtin_packs():
+    result = run("packs")
+    assert result.exit_code == 0
+    assert "generic" in result.output
+    assert "pt-law" in result.output

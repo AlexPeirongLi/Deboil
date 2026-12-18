@@ -1,0 +1,40 @@
+{"id": "rule-0", "text": "O empreiteiro deve verificar diariamente as andaimes antes do início dos trabalhos."}
+{"id": "rule-1", "text": "As andaimes devem constar do plano de segurança e saúde da obra."}
+{"id": "rule-2", "text": "O dono da obra pode exigir relatórios mensais sobre as andaimes."}
+{"id": "rule-3", "text": "A fiscalização regista no livro de obra qualquer anomalia nas andaimes."}
+{"id": "rule-4", "text": "O empreiteiro deve verificar diariamente as escavações antes do início dos trabalhos."}
+{"id": "rule-5", "text": "As escavações devem constar do plano de segurança e saúde da obra."}
+{"id": "rule-6", "text": "O dono da obra pode exigir relatórios mensais sobre as escavações."}
+{"id": "rule-7", "text": "A fiscalização regista no livro de obra qualquer anomalia nas escavações."}
+{"id": "rule-8", "text": "O empreiteiro deve verificar diariamente as betonagem antes do início dos trabalhos."}
+{"id": "rule-9", "text": "As betonagem devem constar do plano de segurança e saúde da obra."}
+{"id": "rule-10", "text": "O dono da obra pode exigir relatórios mensais sobre as betonagem."}
+{"id": "rule-11", "text": "A fiscalização regista no livro de obra qualquer anomalia nas betonagem."}
+{"id": "rule-12", "text": "O empreiteiro deve verificar diariamente as cofragens antes do início dos trabalhos."}
+{"id": "rule-13", "text": "As cofragens devem constar do plano de segurança e saúde da obra."}
+{"id": "rule-14", "text": "O dono da obra pode exigir relatórios mensais sobre as cofragens."}
+{"id": "rule-15", "text": "A fiscalização regista no livro de obra qualquer anomalia nas cofragens."}
+{"id": "rule-16", "text": "O empreiteiro deve verificar diariamente as sinalização do estaleiro antes do início dos trabalhos."}
+{"id": "rule-17", "text": "As sinalização do estaleiro devem constar do plano de segurança e saúde da obra."}
+{"id": "rule-18", "text": "O dono da obra pode exigir relatórios mensais sobre as sinalização do estaleiro."}
+{"id": "rule-19", "text": "A fiscalização regista no livro de obra qualquer anomalia nas sinalização do estaleiro."}
+{"id": "rule-20", "text": "O empreiteiro deve verificar diariamente as equipamentos de elevação antes do início dos trabalhos."}
+{"id": "rule-21", "text": "As equipamentos de elevação devem constar do plano de segurança e saúde da obra."}
+{"id": "rule-22", "text": "O dono da obra pode exigir relatórios mensais sobre as equipamentos de elevação."}
+{"id": "rule-23", "text": "A fiscalização regista no livro de obra qualquer anomalia nas equipamentos de elevação."}
+{"id": "rule-24", "text": "O empreiteiro deve verificar diariamente as vedação da obra antes do início dos trabalhos."}
+{"id": "rule-25", "text": "As vedação da obra devem constar do plano de segurança e saúde da obra."}
+{"id": "rule-26", "text": "O dono da obra pode exigir relatórios mensais sobre as vedação da obra."}
+{"id": "rule-27", "text": "A fiscalização regista no livro de obra qualquer anomalia nas vedação da obra."}
+{"id": "rule-28", "text": "O empreiteiro deve verificar diariamente as drenagem provisória antes do início dos trabalhos."}
+{"id": "rule-29", "text": "As drenagem provisória devem constar do plano de segurança e saúde da obra."}
+{"id": "rule-30", "text": "O dono da obra pode exigir relatórios mensais sobre as drenagem provisória."}
+{"id": "rule-31", "text": "A fiscalização regista no livro de obra qualquer anomalia nas drenagem provisória."}
+{"id": "penalty-32", "text": "A falta de verificação das andaimes pelo empreiteiro. Constitui contraordenação grave, punível com coima de 2000 a 20000 euros, a violação do disposto no número anterior, sem prejuízo da responsabilidade civil e criminal a que haja lugar."}
+{"id": "penalty-33", "text": "A falta de verificação das escavações pelo empreiteiro. Constituem contraordenações graves, puníveis com coimas de 2000 a 20000 euros, as violações do disposto nos números anteriores, sem prejuízo da responsabilidade civil e criminal a que haja lugar."}
+{"id": "penalty-34", "text": "A falta de verificação das betonagem pelo empreiteiro. Constitui contraordenação grave, punível com coima de 2000 a 20000 euros, a violação do disposto no número anterior, sem prejuízo da responsabilidade civil e criminal a que haja lugar."}
+{"id": "penalty-35", "text": "A falta de verificação das cofragens pelo empreiteiro. Constituem contraordenações graves, puníveis com coimas de 2000 a 20000 euros, as violações do disposto nos números anteriores, sem prejuízo da responsabilidade civil e criminal a que haja lugar."}
+{"id": "penalty-36", "text": "A falta de verificação das sinalização do estaleiro pelo empreiteiro. Constitui contraordenação grave, punível com coima de 2000 a 20000 euros, a violação do disposto no número anterior, sem prejuízo da responsabilidade civil e criminal a que haja lugar."}
+{"id": "penalty-37", "text": "A falta de verificação das equipamentos de elevação pelo empreiteiro. Constituem contraordenações graves, puníveis com coimas de 2000 a 20000 euros, as violações do disposto nos números anteriores, sem prejuízo da responsabilidade civil e criminal a que haja lugar."}
+{"id": "penalty-38", "text": "A falta de verificação das vedação da obra pelo empreiteiro. Constitui contraordenação grave, punível com coima de 2000 a 20000 euros, a violação do disposto no número anterior, sem prejuízo da responsabilidade civil e criminal a que haja lugar."}
+{"id": "penalty-39", "text": "A falta de verificação das drenagem provisória pelo empreiteiro. Constituem contraordenações graves, puníveis com coimas de 2000 a 20000 euros, as violações do disposto nos números anteriores, sem prejuízo da responsabilidade civil e criminal a que haja lugar."}

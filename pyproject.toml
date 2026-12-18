@@ -49,6 +49,9 @@ dev = [
 ]
 all = ["deboil[cjk,eval]"]
 
+[project.scripts]
+deboil = "deboil.cli:main"
+
 [project.urls]
 Homepage = "https://github.com/AlexPeirongLi/deboil"
 Issues = "https://github.com/AlexPeirongLi/deboil/issues"

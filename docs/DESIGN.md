@@ -156,6 +156,7 @@ YAML files with `protect` (never hidden: standard codes, article and law referen
 | `deboil search PATH "question" --compare` | Plain BM25 and deboil side by side (the demo) |
 | `deboil bench DATASET` | Runs the benchmarks (`deboil[eval]`) |
 | `deboil allow "phrase" --pack my.yaml` | Adds a phrase to your allow list |
+| `deboil packs` | Lists the built-in rule packs |
 
 - Input: a folder of .txt or .md, .jsonl (`--text-field`), .csv (`--column`); read as UTF-8 with BOM handling. PDF and Word: convert first (docling, pymupdf, markitdown).
 - `--split none | paragraph | heading | article | regex:PATTERN`; “article” uses the rule-pack split patterns (第X条, Artigo X.º, Section X, Article X). Warning below 20 sections.
