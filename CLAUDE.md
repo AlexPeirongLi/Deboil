@@ -1,0 +1,44 @@
+# deboil — instructions for Claude Code
+
+## What this project is
+deboil is an Apache-2.0 Python library and CLI. It finds wording that repeats across many sections of one document collection (boilerplate: legal clauses, contract templates, standard notes) and stops it from confusing RAG search and clustering. The LLM always gets the original text; deboil only changes scoring and grouping.
+
+The full design is in `docs/DESIGN.md`. Read it before any work. When the design and this file disagree, this file wins; when you change a design decision, update `docs/DESIGN.md` in the same commit.
+
+## Working prototype
+`prototype/` holds the throw-away prototype that validated the design. Reuse its logic, not its structure.
+- `prototype/deboil_proto/deboil.py`: Deboil.fit/transform/save/load, Mask, SoftBM25 (about 230 lines).
+- `prototype/deboil_proto/check.py`: expected results. Run `cd prototype/deboil_proto && python check.py`.
+- `prototype/deboil_proto/cli.py`: `search --compare` demo (typer + rich).
+- `prototype/deboil_proto/phrases_two_stage.py`: phrase families for the scan report (the chosen two-stage method).
+- `prototype/partial_share_test.py` (Chinese toy set) and `prototype/pt_test.py` (Portuguese toy set): golden test data.
+- `prototype/rulepacks/*.yaml`: first two rule packs (zh-standards, pt-law).
+
+Golden numbers that the real code must reproduce with default settings:
+| Toy set | Plain BM25 top-1 / mean rank | Soft (default) top-1 / mean rank |
+| --- | --- | --- |
+| Chinese (partial_share_test) | 2/8 / 1.75 | 8/8 / 1.00 |
+| Portuguese (pt_test) | 0/8 / 5.62 | 4/8 / 3.75 |
+
+## Decisions that must not change without asking Alex
+- Soft mode is the default for search: boilerplate tokens weight 0.2, section length = non-boilerplate tokens only, IDF from the full text, Lucene BM25 form (no (k1+1) factor). Hard mode (removal) is for clustering, trees, embeddings.
+- Queries are never masked. Hard text never goes to the LLM.
+- Detector: character 6-grams, counted once per section; min_share "auto" = most common count in the document-frequency histogram above floor max(3, 1% of sections).
+- Masking: a word is boilerplate only if >= 80% of its characters are covered. Chinese: masking per character, scoring tokens = overlapping character bigrams.
+- Rule packs match on case-preserved NFKC text; detection uses lowercased text; both share one offset map.
+- Two protection levels: `protect` (never hidden: codes, article references) and `atomic` (amounts, dates: hidden only as a whole unit). Amounts must never be in `protect`.
+- Only 4 core dependencies: numpy, regex, pyyaml, typer. Everything else is an extra.
+- Never commit dataset text. Loaders download from the original source.
+- Never use any data, code or documents from Alex's employer. Public data and self-written examples only.
+
+## Build order (see docs/DESIGN.md, "Build plan")
+1. Week 1: repo skeleton (src layout, pyproject with hatchling + hatch-vcs, CI), then model, normalise, tokenize, detect, protect + rule packs, mask, phrases, with unit, property (hypothesis) and golden tests.
+2. Week 2: score/bm25 with the reference test against bm25s (Lucene form), eval harness, STARD and LegalBench-RAG-mini loaders, first results for the 3 Jan go/no-go gate.
+3. Later weeks: CLI, reports, adapters, docs, as in the design.
+
+## How to work
+- Small commits, each with tests. Run the full test suite before every commit.
+- Python 3.11+, ruff, mypy --strict on the core package.
+- Clear, full-word names. Keep the code simple enough that Alex can explain every part.
+- Alex reviews every change. After each step, give him a short summary: what changed, why, and what to check.
+- Alex writes all public posts (Hacker News, Reddit) himself. You may draft README and docs text.

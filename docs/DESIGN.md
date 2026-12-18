@@ -1,0 +1,351 @@
+# deboil — refined idea and design
+
+Dec 18, 2026 · @Alex
+
+## Summary
+
+Build **deboil**: a free Python library and command-line tool (Apache-2.0) that finds wording repeated across many sections of one document collection and stops it from confusing RAG search and clustering. The LLM always gets the original text. Launch: Monday 1 Feb 2027, 00:00 UTC.
+
+- **Problem:** repeated legal or template wording makes unrelated sections look similar, and it makes clauses long, so BM25 gives them a lower score.
+- **Fix:** soft mode for search (boilerplate words count 0.2, and section length counts only non-boilerplate words); hard mode for clustering, trees and embeddings (boilerplate removed).
+- **Evidence so far (toy data only):** correct clause first in 8/8 instead of 2/8 (Chinese) and 4/8 instead of 0/8 (Portuguese). A 230-line prototype of the API works and found 3 design bugs, now fixed.
+- **Gap:** no RAG library has this feature. The closest published method (SAC) needs an LLM call for each document.
+- **Decision point:** go/no-go on 3 Jan 2027, on STARD and LegalBench-RAG-mini, with significance tests.
+
+## The idea
+
+The tool is general and works in any language. Chinese standards are only the first example; contracts, rental agreements, EU law, policies and financial reports have the same problem.
+
+1. **What:** deboil, an Apache-2.0 Python library and CLI for document collections with heavy repeated wording (boilerplate).
+2. **Problem:** shared wording makes unrelated sections look similar, so clusters and RAG trees group by template, not by topic. It also makes clauses long, so BM25 under-scores them.
+3. **Two modes:** hard (remove boilerplate words, for clustering, trees, embeddings and similarity) and soft (the default for search: boilerplate weight 0.2 plus the length fix). The LLM always reads the original text.
+4. **Main insight:** most of the search gain comes from the length fix, not from deleting words. Questions about the boilerplate itself (for example “what is the fine”) still work in soft mode.
+5. **Safety:** rule packs protect identifiers (standard codes, article numbers); amounts and dates are hidden only as whole units; only whole words are hidden; the threshold is set from the data; a scan report and an allow list show and control what is hidden.
+6. **Gap:** no RAG framework has a boilerplate option. deboil runs locally, costs nothing, gives the same result every time, and can work together with SAC.
+7. **Evidence:** toy data only so far (section 3).
+8. **Real tests:** LegalBench-RAG-mini, STARD, JurisTCU, MultiEURLEX, FinanceBench sample, SciFact, against strong baselines including SAC.
+9. **Honest risks:** real gains may be small; the effect on dense search is unknown; the filter can hide too much.
+10. **Path:** 6 weeks of building, launch 1 Feb 2027. Claude writes the code; Alex reviews it, decides go/no-go, and writes all public posts himself.
+
+## Evidence so far
+
+Soft mode put the correct clause first in 8 of 8 Chinese questions and 4 of 8 Portuguese questions, against 2 and 0 for plain BM25. All data was written by us, so this shows the method can work, not that it works on real collections.
+
+**Toy search tests** (40 sections each, 8 questions, automatic threshold = 8 sections):
+
+| Method | Chinese: top-1 / mean rank | Portuguese: top-1 / mean rank |
+| --- | --- | --- |
+| Plain BM25 | 2/8 / 1.75 | 0/8 / 5.62 |
+| Down-weight only (0.5, no length fix) | 2/8 / 1.75 | 0/8 / 5.00 |
+| Length fix only | 8/8 / 1.00 | 4/8 / 7.25 |
+| **Soft: weight 0.2 + length fix (default)** | **8/8 / 1.00** | **4/8 / 3.75** |
+| Hard: remove + length fix | 8/8 / 1.00 | 4/8 / 3.00 |
+
+**Other results:**
+
+| Test | Result |
+| --- | --- |
+| Similarity between 4 unrelated penalty clauses | 0.593 before, 0.063 after (section-to-section similarity, not search) |
+| Clustering toy | nearest neighbour changed from “same template” to “same topic” |
+| Hard masking for search (Portuguese) | worse when the question asks about the boilerplate (“qual a coima”) → reason for soft mode |
+| n-gram length (Chinese) | n = 3 changed 10/32 normal rules, n = 4 3/32, n = 5 to 8 0/32 → n = 6 |
+| Speed (pure Python) | 10,000 sections, 4.2 million characters: about 3 s |
+| Own BM25 vs bm25s (Lucene form) | identical rankings; scores equal after removing the (k1+1) factor |
+| Rule packs | the example check found 2 real pattern bugs in the first Portuguese pack |
+
+**Prototype** (about 230 lines, follows the planned API): same numbers as above; save and load give identical masks; the model file is byte-identical for the same input. It found 3 design bugs, all fixed: rule packs ran on lowercased text (“GB 50010-2010” was not protected); amounts under `protect` stopped the Portuguese gain (4/8 → 0/8), so amounts must be `atomic`; the hard text left punctuation behind.
+
+**Limits:** self-written data; one question style; 40 sections per set; settings chosen by us; no dense-retrieval test (Hugging Face is blocked in this workspace). The real proof needs STARD, LegalBench-RAG-mini and JurisTCU.
+
+## Competitors and related work
+
+No library found in Dec 2026 hides repeated wording inside a collection to improve RAG scoring. The closest work, SAC, confirms the problem but uses an LLM to fix it.
+
+| Tool or paper | What it does | Difference from deboil |
+| --- | --- | --- |
+| [Summary-Augmented Chunking (SAC), NLLP 2025](https://aclanthology.org/2025.nllp-1.3) | Names the failure “Document-Level Retrieval Mismatch” (chunks from the wrong, similar legal document); adds an LLM summary of the document to each chunk; tested on LegalBench-RAG | Needs an LLM call for each document; research code, not a library. Use as a baseline and test SAC + deboil together |
+| [Chunk filtering, arXiv 2604.24334 (Apr 2026)](https://arxiv.org/abs/2604.24334) | Drops whole redundant chunks (semantic, topic, named-entity filters) to make the index smaller | Deletes chunks to save storage; deboil keeps every chunk and only changes scoring |
+| [ChunkRAG](https://arxiv.org/abs/2410.19572) | An LLM filters chunks after retrieval | Works after the search, so it cannot find a clause the search missed |
+| Web boilerplate tools (trafilatura type, Apify cleaners) | Remove menus, footers and ads from HTML | A different problem: deboil works on repeated wording inside the real text |
+| LangChain, LlamaIndex, Haystack, Dify, RAGFlow | RAG frameworks | No boilerplate option; deboil plugs into them through adapters |
+
+Supporting finding: templates hurt BM25 more than dense retrieval (arXiv 2611.20455).
+
+## Design
+
+deboil uses a fit/transform pattern, like scikit-learn: `fit` learns the boilerplate from the whole collection once; `transform` applies it to any section, including new ones. One shared Mask object feeds every output, so search, hard text and the report always agree.
+
+```
+Read + split ──► Normalise ──────► Detect ───────────► Protect
+(files →         (NFKC + offset    (shared 6-char       (YAML rule packs)
+ sections)        map)              runs)                    │
+                                      │                      ▼
+                                      ▼                    MASK  (flag per token)
+                                  Model file ────────────►   │
+                                  (save / load)              │
+              ┌──────────────────┬──────────────────┬────────┴─────────┐
+              ▼                  ▼                  ▼                  ▼
+          Soft BM25          Hard text          Similarity        Scan report
+          (search, w 0.2)    (embeddings,       (pairwise         (terminal, JSON,
+              │               trees)             matrix)           HTML)
+              └──────┬───────────┘
+                     ▼
+          Adapters: LangChain, LlamaIndex, RAPTOR
+```
+
+Detection and the model file happen once at fit time; the Mask is rebuilt for each section and is the single source for search, hard text, similarity and the report.
+
+### Public Python API
+
+```python
+from deboil import Deboil, SoftBM25
+db = Deboil().fit(texts)
+hits = SoftBM25(db).index(texts).search("query", k=8)
+```
+
+| Name | What it does | Returns |
+| --- | --- | --- |
+| `Deboil(config=None, **overrides)` | Creates the tool with its settings | – |
+| `.fit(sections)` / `.transform(sections)` / `.fit_transform(sections)` | Learns the boilerplate / builds a Mask per section | itself / list of Mask |
+| `.scan()` | Builds the scan report | ScanReport |
+| `.save(path)` / `Deboil.load(path)` | Saves or loads the model (JSON, `schema_version`) | – |
+| `SoftBM25(db, weight=0.2, k1=1.5, b=0.75)` `.index()` `.search(q, k)` | Soft search | list of Hit (position, id, score) |
+| `hard_text(db, sections)` | Text without boilerplate, for embeddings | list of str |
+| `similarity_matrix(db, sections, method=...)` | Pairwise similarity (TF-IDF or your embedder) | numpy array |
+
+- **Mask** (frozen dataclass): original text, scoring tokens, a boilerplate flag per token, character spans in the original, protected spans, boilerplate share. Questions are tokenized but never masked.
+- **Defaults:** n = 6, min\_share = “auto”, min\_sections = 20 (warning; error below 5), weight = 0.2, cover\_threshold = 0.8, protect = \[“generic”\], allow = \[\].
+- **Errors:** DeboilError, NotFittedError, TooFewSectionsError, ModelVersionError, RulePackError.
+- **Promises:** the same input gives the same output; only names in `deboil.__all__` are public; 0.x may change with a changelog note; 1.0 after the real benchmarks.
+
+### Text handling
+
+- **Normaliser:** NFKC plus lowercase for detection, with a map back to the original characters. Rule packs match on the case-preserved text (prototype bug 1).
+- **Tokens:** spaced languages use words; Chinese masks per character and scores with overlapping character pairs (like Lucene’s CJK analyzer). A pair is boilerplate only if both characters are covered. rjieba words are an option (`deboil[cjk]`).
+- **Word rule:** a word is hidden only if 80% or more of its characters are boilerplate, so words are never cut into pieces.
+
+### Detector
+
+1. Collect every 6-character run of each section as a hash.
+2. Count the sections that contain each run, once per section.
+3. Threshold “auto” = the most common count in the histogram, above a floor of max(3, 1% of sections). It was correct on both toy sets. With several boilerplate families it can find only the largest one, which hides too little (the safe error).
+4. Mark the characters that boilerplate runs cover.
+
+Time grows in direct proportion to the text size: about 3 s for 10,000 sections in pure Python. Below 200 sections the report warns that the automatic threshold is not reliable. A “topic guard” is research for 0.5.
+
+### Rule packs
+
+YAML files with `protect` (never hidden: standard codes, article and law references), `atomic` (hidden only as a whole unit: amounts, dates, durations), `split` (where a section starts), `allow` (phrases never hidden) and `tests`. Every pattern must compile and every example must match when the pack loads, else RulePackError. Load order: generic → built-in packs → your files. Built-in for 0.2: generic, zh-standards, zh-law, pt-law, eu-law, en-contracts, finance. The checker warns when a `protect` pattern looks like an amount (prototype bug 2).
+
+### Soft BM25
+
+- Term count = normal occurrences + 0.2 × boilerplate occurrences.
+- Section length = non-boilerplate tokens only (the length fix).
+- IDF from the full text. Content-only IDF made boilerplate words look rare and was worse (Portuguese mean rank 6.12 against 3.75).
+- Lucene form without the (k1+1) factor, so scores match bm25s and Elasticsearch.
+- Own numpy code with precalculated scores, because bm25s has no option for per-word weights or custom lengths.
+- Hybrid search: Reciprocal Rank Fusion, 1/(60 + rank). The index is linked to the model hash.
+
+### Command-line tool
+
+| Command | What it does |
+| --- | --- |
+| `deboil scan PATH` | Report in terminal, JSON or HTML; `--fail-above SHARE` for CI |
+| `deboil clean PATH --out OUT` | Writes hard text or JSONL (id, text, hard\_text, share, spans) |
+| `deboil fit PATH --model m.deboil` | Saves the model; other commands take `--model` |
+| `deboil search PATH "question" --compare` | Plain BM25 and deboil side by side (the demo) |
+| `deboil bench DATASET` | Runs the benchmarks (`deboil[eval]`) |
+| `deboil allow "phrase" --pack my.yaml` | Adds a phrase to your allow list |
+
+- Input: a folder of .txt or .md, .jsonl (`--text-field`), .csv (`--column`); read as UTF-8 with BOM handling. PDF and Word: convert first (docling, pymupdf, markitdown).
+- `--split none | paragraph | heading | article | regex:PATTERN`; “article” uses the rule-pack split patterns (第X条, Artigo X.º, Section X, Article X). Warning below 20 sections.
+- Exit codes: 0 OK, 1 error, 2 wrong usage, 3 `--fail-above` limit passed.
+- Search preview shows the **content text** by default, with a marker such as “\[+62% boilerplate\]”. The prototype showed that the original text makes all penalty hits look identical.
+
+### Adapters
+
+One embedding wrapper serves every framework: documents are embedded as hard text, questions unchanged.
+
+| Framework | Classes |
+| --- | --- |
+| LangChain (`deboil[langchain]`, langchain-core 1.x) | DeboilRetriever, DeboilEmbeddings, DeboilTransformer; hybrid with EnsembleRetriever |
+| LlamaIndex (`deboil[llamaindex]`, llama-index-core 0.14.x) | DeboilRetriever, DeboilEmbedding, DeboilNodeTransform |
+| RAPTOR | DeboilRaptorEmbedding: clusters by topic, summaries use the original text |
+
+Each adapter has fewer than 150 lines and a clear install message, and is tested in a separate CI job against the oldest and newest supported versions. A LangChain retriever prototype worked.
+
+### Evaluation harness (`deboil.eval`)
+
+| Dataset | Language | Test | Tuning |
+| --- | --- | --- | --- |
+| LegalBench-RAG-mini | English contracts | Search (character spans) | None, defaults only |
+| STARD | Chinese laws | Search | 1,234 train / 309 test questions |
+| JurisTCU | Portuguese (Brazil) | Search, 150 questions | 5-fold cross-validation |
+| MultiEURLEX | 23 EU languages | Clustering against EUROVOC labels | – (check licence) |
+| FinanceBench sample | English | Search | Local only (CC BY-NC 4.0) |
+| SciFact | English science | Do-no-harm check | – |
+
+- Loaders download from the original source into a cache; deboil never ships dataset text.
+- One shared chunker per dataset, so all methods see the same chunks.
+- Methods: plain BM25 (same code, deboil off), BM25L, BM25+, stop words, frequent-phrase drop, deboil soft and hard, dense, dense on hard text, hybrid, reranker, SAC (LLM-based, optional, cost shown), SAC + deboil.
+- Metrics: recall@k, nDCG@10, MRR, DRM, character precision and recall, cluster purity, ARI, NMI, time, memory.
+- Statistics: paired bootstrap 95% interval and a paired randomisation test against plain BM25.
+- Fairness: tune only on training data, same budget for baselines, targets written in BENCHMARKS.md before the first run.
+
+### Scan report
+
+- Summary with the threshold and its reason; phrase families; a section table sorted by share; a colour side-by-side view (boilerplate grey, protected green, atomic blue); confusable pairs (the largest similarity drops); warnings.
+- Formats: terminal (rich), JSON, and one self-contained offline HTML file. Above 2,000 sections the side-by-side view samples 200. `--redact` shows only phrases and counts.
+- **Phrase families** turn 6-character runs back into readable phrases and group grammar variants. Prototype results:
+
+| Method | Fine sentence as 1 family | Templates free of topic words |
+| --- | --- | --- |
+| Raw character runs | No (7 pieces) | No |
+| Join gaps ≤ 4 characters | Yes | No |
+| Word tokens, 80% rule | No (3 entries) | Yes |
+| Word tokens, 60% rule | Yes | No |
+| **Two stages (chosen)** | **Yes** | **Yes** |
+
+Two stages: build phrases with the 80% word rule, then join two phrases from the same section only when exactly one word separates them, that word is at least 50% boilerplate, and both phrases appear in the same sections.
+
+### Testing and CI
+
+- Unit tests, property tests (hypothesis), golden tests on the toy sets, rule-pack tests, adapter tests, a 50-question benchmark smoke test, and a speed gate (10,000 sections under 10 s).
+- Reference test: deboil with weight 1 and plain length must equal bm25s (Lucene form).
+- GitHub Actions: Python 3.11–3.14 on Linux, macOS and Windows; ruff; mypy strict; 90% core coverage.
+- Release: a git tag builds the package and uploads it with PyPI Trusted Publishing (no token); TestPyPI first.
+
+### Repo and packaging
+
+- `src/deboil/`: config, model, normalise, tokenize, detect, protect, mask, phrases, embed, io, cli, errors, `score/`, `report/`, `rulepacks/`, `adapters/`, `eval/`. Also `tests/`, `examples/` (self-written data only), `docs/`, `benchmarks/`, `.github/`.
+- hatchling + hatch-vcs; Python 3.11 or newer; only 4 core dependencies (numpy, regex, pyyaml, typer); extras `cjk`, `langchain`, `llamaindex`, `eval`, `dev`, `all`.
+- Documentation site (mkdocs-material) with a “when NOT to use deboil” page. README in English, Chinese and Portuguese.
+- 10 good first issues at launch, mostly new rule packs (German, French, Spanish law, US CFR, UK legislation).
+
+## Build plan and go/no-go
+
+Six weeks of building lead to the launch on Feb 1, 2027 at 00:00 UTC; the go/no-go decision on Jan 3, 2027 can stop or redirect the project early.
+
+| Phase | Dates | Work |
+| --- | --- | --- |
+| Prepare (week 0) | 18–20 Dec | Check GitHub name, repo setup |
+| Core + first test (weeks 1–2) | 21 Dec – 3 Jan | Detector, mask, rule packs, soft BM25, eval harness, STARD + LegalBench-RAG-mini |
+| **GO/NO-GO GATE** | **3 Jan** | STARD R@100 +2 pts or LegalBench-RAG-mini recall@8 +10% rel., p < 0.05, SciFact < 1 pt, hybrid not worse |
+| Measure + 0.1 (weeks 3–4) | 4–17 Jan | Dense + clustering tests (Alex's machine), CLI, release 0.1, soft launch |
+| Polish + launch (weeks 5–6) | 18 Jan – 1 Feb | HTML report, adapters, docs, GIF, READMEs; Show HN Mon 1 Feb 00:00 UTC (posts written by Alex) |
+
+Launch work starts only after the gate; if the gate fails, weeks 3–4 go to pivot A or B instead.
+
+**Go/no-go rule.** Go if deboil soft beats plain BM25 with p < 0.05 on at least one of these, SciFact changes by less than 1 point, and hybrid search is not worse:
+
+- STARD Recall@100: +2 points or more.
+- LegalBench-RAG-mini recall@8: +10% relative or more.
+
+If neither passes, choose in week 3:
+
+- **Pivot A:** present deboil as a clustering and RAPTOR tool. Needs MultiEURLEX clustering (ARI) to improve in at least 15 of 23 languages.
+- **Pivot B:** publish an honest negative-result write-up, then build idea 2 (“Tabula 2”).
+
+**Roles.** Claude writes the code, tests and documentation drafts. Alex reviews every change (about 30 min a day), runs the tests that need his own computer (dense models, Hugging Face), makes the go/no-go decision, and writes and answers all public posts himself (Hacker News bans AI-written or AI-edited comments).
+
+**Roadmap after launch:**
+
+| Version | Content |
+| --- | --- |
+| 0.1 (week 4) | Core, CLI, terminal report |
+| 0.2 (launch) | HTML report, adapters, benchmarks, docs |
+| 0.3 | Cross-references, reference collections (`fit(..., reference=...)`), RAGFlow adapter |
+| 0.4 | Version diff between two editions of a law or standard |
+| 0.5 | Topic guard, `partial_fit` (add sections without fitting again) |
+
+
+## Decisions log and open questions
+
+Sixteen design decisions are made; nine questions stay open, each with a proposed default to test in weeks 1–3.
+
+**Decided:**
+
+| Decision | Reason |
+| --- | --- |
+| Name deboil (backup unboiler); Apache-2.0 | Free on PyPI; permissive licence with patent grant |
+| Soft mode for search, hard mode for clustering | Hard masking hurt search when the question asks about the boilerplate |
+| Length fix | Gave most of the toy gain |
+| Hide whole words only (80% rule) | Character masking cut words into pieces |
+| n = 6 for all languages | n = 3 and 4 changed normal rules |
+| Automatic threshold = most common count | Correct on both toy sets; fails safe |
+| IDF from the full text | Content-only IDF was worse |
+| Lucene BM25 form; own numpy scorer | Matches bm25s; bm25s has no hook for weights or lengths |
+| Rule packs match case-preserved text | Prototype bug 1 |
+| Two protection levels: protect and atomic | Prototype bug 2 (amounts) |
+| One embedding wrapper for all adapters | No metadata tricks; works for LangChain, LlamaIndex, RAPTOR |
+| Preview shows content text | Original text made all penalty hits look identical |
+| Two-stage phrase families | Only method that passed both report tests |
+| Never ship dataset text | Licences |
+| Targets written before the first run | Prevents cherry-picking claims |
+| 4 core dependencies; hard text never goes to the LLM | Adoption; safety |
+
+**Open questions:**
+
+| Question | Proposed default |
+| --- | --- |
+| Chinese tokens: single characters or rjieba words? | Characters; compare on STARD in week 2 |
+| Final boilerplate weight | Keep 0.2 unless better on both STARD and JurisTCU |
+| Count per section or per document? | Per section; option `--count-by document`; test on LegalBench-RAG |
+| MultiEURLEX licence | Check; if unclear, use EUR-Lex data with the source named |
+| Add sections without refitting | 0.1: saved model + warning above 20% new data; `partial_fit` in 0.5 |
+| numba or Rust speed-up | Not before users report more than 1 million sections |
+| Boilerplate weight inside questions | 1.0; test 0.5 in week 2 |
+| Topic guard | Research for 0.5 |
+| GitHub name “deboil” | Web search found no project with this name; the GitHub page could not be read (fetch limit), so check github.com/deboil by hand |
+
+## Risk register
+
+The only high-likelihood risk is time; the most damaging ones are small real gains, hidden important text, being unable to explain the code, and claims of cherry-picking. L = low, M = medium, H = high.
+
+| Risk | Likelihood | Impact | Mitigation | Owner | Early warning |
+| --- | --- | --- | --- | --- | --- |
+| Not enough time | H | M | Claude builds; 30 min review a day; HTML report and adapters can slip to 0.2.1 | Alex | More than 3 days of unreviewed code |
+| Real search gains too small | M | H | Go/no-go on 3 Jan; pivot A or B | Alex decides, Claude measures | Week 2 numbers |
+| Important text hidden | M | H | Soft mode default; rule packs; allow list; golden tests | Claude | Protected-identifier warnings |
+| Alex cannot explain the code | M | H | Review every change; ARCHITECTURE.md | Alex | Cannot answer “why not stop words?” |
+| Claims of cherry-picked results | M | H | Pre-registered targets; all baselines; intervals; negative results published; one command reproduces all | Claude | HN comment about baselines |
+| No effect on dense search | M | M | Soft BM25 and clustering are the main uses | Alex | Week 3 tests |
+| Automatic threshold wrong on real data | M | M | Report shows the reason and warnings; `--min-share` | Claude | Topic words in phrase families |
+| HN launch fails | M | M | Monday 00:00 UTC; karma first; hand-written post; other channels | Alex | Not on the front page after 2 h |
+| Too much maintenance | M | M | Small core; pinned versions; issue templates | Alex + Claude | More than 20 open issues |
+| Dataset licence problems | L | M | Download from source; non-commercial sets local only | Claude | No licence file |
+| A big framework adds the same feature | L | M | Ship early; offer adapters upstream; benchmarks and report | Alex | Their release notes |
+| GitHub name taken | L | L | Backup name unboiler | Alex (week 0) | github.com/deboil exists |
+
+## Pitch pack
+
+These are drafts and ideas only: Alex must rewrite every public text in his own words, because Hacker News bans AI-written or AI-edited comments. Brackets stay empty until real results exist.
+
+**README first paragraph (draft):** deboil finds wording that repeats across many sections of your documents (legal clauses, template sentences, standard headers) and stops it from confusing your RAG search and clustering. It does not change the text that your LLM reads; it only changes how sections are scored and grouped. It runs locally, needs no LLM calls, and gives the same result every time. On \[BENCHMARK\], it improves \[METRIC\] from \[X\] to \[Y\] (95% CI \[…\]).
+
+**Show HN title ideas:**
+
+- Deboil – stop repeated legal boilerplate from confusing RAG search
+- Deboil, an LLM-free fix for template text in RAG retrieval
+- I made BM25 ignore boilerplate in contracts and laws
+
+**30-second GIF** (300 rental-agreement-style clauses that we write, with a shared penalty template; real output only, recorded with asciinema or vhs):
+
+| Time | Command | What the viewer sees |
+| --- | --- | --- |
+| 0–5 s | `pip install deboil` | The install |
+| 5–12 s | `deboil scan ./leases --split article` | Boilerplate share and the top phrase family |
+| 12–25 s | `deboil search ./leases "what happens if the tenant keeps a pet without permission" --compare` | Plain BM25 shows general penalty clauses; deboil shows the pet clause first |
+| 25–30 s | `deboil scan ./leases --format html` | The colour report |
+
+## Sources
+
+- [Reuter et al., Towards Reliable Retrieval in RAG Systems for Large Legal Datasets (SAC), NLLP 2025](https://aclanthology.org/2025.nllp-1.3)
+- [Berdyugina et al., Reducing Redundancy in RAG through Chunk Filtering, arXiv 2604.24334](https://arxiv.org/abs/2604.24334)
+- [ChunkRAG: LLM-Chunk Filtering Method for RAG Systems, arXiv 2410.19572](https://arxiv.org/abs/2410.19572)
+- [MultiEURLEX dataset card](https://huggingface.co/datasets/multi_eurlex) and [paper, arXiv 2109.00904](https://arxiv.org/abs/2109.00904)
+- [JurisTCU: Brazilian Portuguese legal retrieval dataset, arXiv 2503.08379](https://arxiv.org/abs/2503.08379)
+- [JUÁ: benchmark for Brazilian legal retrieval, arXiv 2604.06098](https://arxiv.org/html/2604.06098)
+- [STARD (Chinese statute retrieval)](https://github.com/oneal2000/STARD)
+- arXiv 2611.20455 (templates hurt BM25 more than dense retrieval), found in the earlier research rounds
+- Prototype and toy-test code (workspace): `deboil_proto/deboil.py`, `cli.py`, `phrases_two_stage.py`, `soft_modes.py`, `partial_share_test.py`, `pt_test.py`, `rulepacks/*.yaml`
