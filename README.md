@@ -1,5 +1,7 @@
 # deboil
 
+[中文](https://github.com/AlexPeirongLi/deboil/blob/main/README.zh.md) · [Português](https://github.com/AlexPeirongLi/deboil/blob/main/README.pt.md)
+
 Repeated boilerplate wording (penalty clauses, contract templates, standard notes)
 makes keyword search and clustering treat unrelated sections as near-duplicates.
 deboil finds the wording that repeats across a collection and turns it down in
