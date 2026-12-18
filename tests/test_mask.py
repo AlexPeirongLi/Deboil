@@ -88,6 +88,18 @@ def test_hard_text_cleans_leftover_punctuation():
     assert mask.hard_text() == "Content here."
 
 
+def test_hard_text_keeps_text_without_boilerplate_intact():
+    text = "First one. Second, third (x). End"
+    assert build_mask(text, frozenset(), 6, 0.8, RuleSet(), ()).hard_text() == text
+
+
+def test_hard_text_cuts_a_clause_with_its_sentence_end():
+    text = "Keep this. Shared closing clause here. Keep that (too)."
+    boilerplate = boilerplate_of("shared closing clause here")
+    mask = build_mask(text, boilerplate, 6, 0.8, RuleSet(), ())
+    assert mask.hard_text() == "Keep this. Keep that (too)."
+
+
 def test_mask_is_frozen():
     mask = build_mask("text", frozenset(), 6, 0.8, RuleSet(), ())
     with pytest.raises(AttributeError):

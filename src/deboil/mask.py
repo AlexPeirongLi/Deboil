@@ -15,9 +15,9 @@ from deboil.tokenize import scoring_terms, term_flags
 Span = tuple[int, int]
 
 _SPACES = regex.compile(r"\s+")
-# Punctuation and spaces left at the start, or piled up after other punctuation,
-# once boilerplate is cut out.
-_LEFTOVER_PUNCTUATION = regex.compile(r"^[\p{P}\s]+|(?<=[\p{P}])[\p{P}\s]+")
+# Punctuation and spaces, except opening brackets and quotes.
+_TRAILING_PUNCTUATION = regex.compile(r"(?:(?![\p{Ps}\p{Pi}])[\p{P}\s])*")
+_LEADING_PUNCTUATION = regex.compile(r"^(?:(?![\p{Ps}\p{Pi}])[\p{P}\s])+")
 
 
 @dataclass(frozen=True)
@@ -46,16 +46,27 @@ class Mask:
         """The section with boilerplate tokens removed, for clustering and embeddings.
 
         Never send this to an LLM: it is for scoring and grouping only.
+
+        A run of boilerplate tokens is cut together with the punctuation and spaces
+        that follow it, so the sentence end of a removed clause goes with it.
         """
         pieces: list[str] = []
         position = 0
-        for (start, end), flag in zip(self.spans, self.flags, strict=True):
-            if flag:
-                pieces.append(self.original[position:start])
-                position = max(position, end)
+        index = 0
+        while index < len(self.flags):
+            if not self.flags[index]:
+                index += 1
+                continue
+            start, end = self.spans[index]
+            while index + 1 < len(self.flags) and self.flags[index + 1]:
+                index += 1
+                end = max(end, self.spans[index][1])
+            pieces.append(self.original[position:start])
+            position = _skip_trailing_punctuation(self.original, max(position, end))
+            index += 1
         pieces.append(self.original[position:])
-        joined = _SPACES.sub(" ", "".join(pieces))
-        return _LEFTOVER_PUNCTUATION.sub("", joined).strip()
+        text = _SPACES.sub(" ", "".join(pieces))
+        return _LEADING_PUNCTUATION.sub("", text).strip()
 
 
 @dataclass(frozen=True)
@@ -128,6 +139,11 @@ def build_mask(
         atomic_spans=_original_spans(text, result.atomic),
         boilerplate_share=share,
     )
+
+
+def _skip_trailing_punctuation(text: str, position: int) -> int:
+    match = _TRAILING_PUNCTUATION.match(text, position)
+    return match.end() if match else position
 
 
 def _set(flags: list[bool], start: int, end: int, value: bool) -> None:
