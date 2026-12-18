@@ -12,7 +12,9 @@ from deboil.errors import (
 )
 from deboil.mask import Mask
 from deboil.model import Deboil, DeboilWarning
+from deboil.phrases import PhraseFamily, phrase_families
 from deboil.protect import RulePackWarning, builtin_pack_names, load_rulepacks
+from deboil.score import Hit, SoftBM25
 
 try:
     __version__ = version("deboil")
@@ -30,14 +32,18 @@ __all__ = [
     "Deboil",
     "DeboilError",
     "DeboilWarning",
+    "Hit",
     "Mask",
     "ModelVersionError",
     "NotFittedError",
+    "PhraseFamily",
     "RulePackError",
     "RulePackWarning",
+    "SoftBM25",
     "TooFewSectionsError",
     "__version__",
     "builtin_pack_names",
     "hard_text",
     "load_rulepacks",
+    "phrase_families",
 ]

@@ -120,22 +120,22 @@ hits = SoftBM25(db).index(texts).search("query", k=8)
 
 ### Text handling
 
-- **Normaliser:** NFKC plus lowercase for detection, with a map back to the original characters. Rule packs match on the case-preserved text (prototype bug 1).
-- **Tokens:** spaced languages use words; Chinese masks per character and scores with overlapping character pairs (like Lucene’s CJK analyzer). A pair is boilerplate only if both characters are covered. rjieba words are an option (`deboil[cjk]`).
+- **Normaliser:** NFKC plus lowercase for detection, with a map back to the original characters. Rule packs match on the case-preserved text (prototype bug 1). NFKC runs per grapheme cluster, so “e” + combining accent and the precomposed “é” give the same runs; lowercasing that would change a character’s length (“İ”) is skipped, so the cased and lowercased text share one offset map.
+- **Tokens:** spaced languages use words; Chinese masks per character and scores with overlapping character pairs (like Lucene’s CJK analyzer). A pair is boilerplate only if both characters are covered. A Han character with no Han neighbour is kept as a one-character token, as Lucene does; the prototype dropped it. The golden numbers are unchanged. rjieba words are an option (`deboil[cjk]`).
 - **Word rule:** a word is hidden only if 80% or more of its characters are boilerplate, so words are never cut into pieces.
 
 ### Detector
 
 1. Collect every 6-character run of each section as a hash.
 2. Count the sections that contain each run, once per section.
-3. Threshold “auto” = the most common count in the histogram, above a floor of max(3, 1% of sections). It was correct on both toy sets. With several boilerplate families it can find only the largest one, which hides too little (the safe error).
+3. Threshold “auto” = the most common count in the histogram, at or above a floor of max(3, ⌈1% of sections⌉); ties go to the smaller count. If no run reaches the floor, nothing is boilerplate. The model keeps the reason for the threshold for the report. It was correct on both toy sets. With several boilerplate families it can find only the largest one, which hides too little (the safe error).
 4. Mark the characters that boilerplate runs cover.
 
 Time grows in direct proportion to the text size: about 3 s for 10,000 sections in pure Python. Below 200 sections the report warns that the automatic threshold is not reliable. A “topic guard” is research for 0.5.
 
 ### Rule packs
 
-YAML files with `protect` (never hidden: standard codes, article and law references), `atomic` (hidden only as a whole unit: amounts, dates, durations), `split` (where a section starts), `allow` (phrases never hidden) and `tests`. Every pattern must compile and every example must match when the pack loads, else RulePackError. Load order: generic → built-in packs → your files. Built-in for 0.2: generic, zh-standards, zh-law, pt-law, eu-law, en-contracts, finance. The checker warns when a `protect` pattern looks like an amount (prototype bug 2).
+YAML files with `protect` (never hidden: standard codes, article and law references), `atomic` (hidden only as a whole unit: amounts, dates, durations), `split` (where a section starts), `allow` (phrases never hidden) and `tests`. Every pattern must compile, must not match the empty string, and every example must match in full when the pack loads, else RulePackError; unknown keys are errors too, to catch typos. `tests.should_match` strings must be found by a `protect` or `atomic` rule; `tests.should_not_match` strings must not be found by any `protect` rule. Patterns, examples and tests are NFKC-normalised on load, because rules run on NFKC text: NFKC turns “º” into “o”, so the prototype’s pt-law patterns (`n.º`, `12.º`) never matched (prototype bug 3). Load order: generic → built-in packs → your files. The `generic` pack is language-neutral: it protects § references and international standard codes (ISO, IEC, EN, IEEE, ASTM, DIN, BS) and makes dates, percentages and amounts with a currency symbol or code atomic. Built-in for 0.2: generic, zh-standards, zh-law, pt-law, eu-law, en-contracts, finance. The checker warns when a `protect` pattern looks like an amount (prototype bug 2).
 
 ### Soft BM25
 

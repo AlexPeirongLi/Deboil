@@ -45,6 +45,7 @@ dev = [
     "mypy>=1.11",
     "types-regex",
     "types-PyYAML",
+    "bm25s>=0.2",
 ]
 all = ["deboil[cjk,eval]"]
 
