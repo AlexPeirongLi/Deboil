@@ -1,0 +1,41 @@
+name: generic
+version: 1
+languages: []
+description: >-
+  Language-neutral rules loaded by default: section-sign and international standard
+  references are protected; dates, percentages and amounts with a currency symbol or
+  code are atomic.
+protect:
+  - name: section_sign
+    pattern: '§§?\s?\d+[a-z]?(?:\.\d+)*'
+    examples: ["§ 12", "§12a", "§§ 3.1"]
+  - name: international_standard
+    pattern: '\b(?:ISO|IEC|EN|IEEE|ASTM|DIN|BS)(?:/(?:IEC|IEEE|ASTM))?\s?[A-Z]?\d{2,6}(?:[-:.]\d+)*\b'
+    examples: ["ISO 9001:2015", "ISO/IEC 27001", "EN 1992-1-1", "IEEE 802.11", "ASTM D638"]
+atomic:
+  - name: iso_date
+    pattern: '\b\d{4}-\d{2}-\d{2}\b'
+    examples: ["2026-12-18"]
+  - name: numeric_date
+    pattern: '\b\d{1,2}[./]\d{1,2}[./](?:\d{4}|\d{2})\b'
+    examples: ["18.12.2026", "1/2/27"]
+  - name: percentage
+    pattern: '\d+(?:[.,]\d+)?\s?%'
+    examples: ["5%", "12,5 %", "0.25%"]
+  - name: amount_symbol_first
+    pattern: '(?:[$€£¥₹]\s?|\b(?:USD|EUR|GBP|CNY|RMB|BRL|JPY)\s?)\d+(?:[ .,]\d{3})*(?:[.,]\d{1,2})?'
+    examples: ["$1,000", "€ 2.500,00", "USD 1,000.00", "£250", "¥5000", "BRL 300"]
+  - name: amount_symbol_last
+    pattern: '\d+(?:[ .,]\d{3})*(?:[.,]\d{1,2})?\s?(?:[$€£¥₹元]|(?:USD|EUR|GBP|CNY|RMB|BRL|JPY)\b)'
+    examples: ["20 000 €", "1.500,00 €", "5000元", "300 EUR"]
+  - name: chinese_amount
+    pattern: '[〇零一二两三四五六七八九十百千万亿\d]+(?:\.\d+)?[万亿]?元'
+    examples: ["一万元", "五万元", "3.5万元", "二十万元"]
+tests:
+  should_match:
+    - "see ISO 9001:2015 and § 12"
+    - "a fine of $1,000 from 2026-12-18"
+  should_not_match:
+    - "20 000 €"
+    - "一万元"
+    - "USD 1,000.00"

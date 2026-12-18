@@ -1,0 +1,176 @@
+"""The Deboil model: fit on a collection, then build a Mask for any section."""
+
+from __future__ import annotations
+
+import dataclasses
+import hashlib
+import json
+import warnings
+from collections.abc import Sequence
+from pathlib import Path
+from typing import Any
+
+from deboil.config import Config
+from deboil.detect import Detection, detect
+from deboil.errors import DeboilError, ModelVersionError, NotFittedError, TooFewSectionsError
+from deboil.mask import HiddenCharacters, Mask, build_mask, hide_characters
+from deboil.normalise import normalise
+from deboil.protect import RuleSet, load_rulepacks
+
+SCHEMA_VERSION = 1
+HARD_MINIMUM_SECTIONS = 5
+
+
+class DeboilWarning(UserWarning):
+    """fit() worked, but the result may not be reliable."""
+
+
+class Deboil:
+    """Learns the boilerplate of a collection and masks sections with it.
+
+    Example:
+        >>> model = Deboil().fit(sections)
+        >>> masks = model.transform(sections)
+    """
+
+    def __init__(self, config: Config | None = None, **overrides: Any) -> None:
+        base = config if config is not None else Config()
+        known = {item.name for item in dataclasses.fields(Config)}
+        unknown = sorted(set(overrides) - known)
+        if unknown:
+            raise DeboilError(f"unknown settings {unknown}; known settings: {sorted(known)}")
+        self.config = dataclasses.replace(base, **overrides)
+        self.rules: RuleSet = load_rulepacks(self.config.protect)
+        self._detection: Detection | None = None
+        self._boilerplate: frozenset[str] = frozenset()
+
+    @property
+    def is_fitted(self) -> bool:
+        return self._detection is not None
+
+    @property
+    def detection(self) -> Detection:
+        if self._detection is None:
+            raise NotFittedError("call fit() first")
+        return self._detection
+
+    @property
+    def threshold(self) -> int:
+        """Number of sections a run must appear in to count as boilerplate."""
+        return self.detection.threshold
+
+    @property
+    def threshold_reason(self) -> str:
+        return self.detection.reason
+
+    @property
+    def boilerplate(self) -> tuple[str, ...]:
+        """The boilerplate runs, sorted."""
+        return self.detection.boilerplate
+
+    def fit(self, sections: Sequence[str]) -> Deboil:
+        """Learn the boilerplate runs from the whole collection."""
+        if isinstance(sections, str):
+            raise DeboilError("fit() takes a list of sections, not a single string")
+        if len(sections) < HARD_MINIMUM_SECTIONS:
+            raise TooFewSectionsError(
+                f"{len(sections)} sections; at least {HARD_MINIMUM_SECTIONS} are needed"
+            )
+        if len(sections) < self.config.min_sections:
+            warnings.warn(
+                f"only {len(sections)} sections; boilerplate detection is unreliable below "
+                f"{self.config.min_sections}",
+                DeboilWarning,
+                stacklevel=2,
+            )
+        texts = [normalise(section).lowered for section in sections]
+        self._set_detection(detect(texts, self.config.ngram_length, self.config.min_share))
+        return self
+
+    def transform(self, sections: Sequence[str]) -> list[Mask]:
+        """Build one Mask per section. Works on sections that were not in fit()."""
+        if isinstance(sections, str):
+            raise DeboilError("transform() takes a list of sections, not a single string")
+        self.detection  # noqa: B018  (raises NotFittedError before any work)
+        return [
+            build_mask(
+                section,
+                self._boilerplate,
+                self.config.ngram_length,
+                self.config.cover_threshold,
+                self.rules,
+                self._allow_phrases(),
+            )
+            for section in sections
+        ]
+
+    def fit_transform(self, sections: Sequence[str]) -> list[Mask]:
+        return self.fit(sections).transform(sections)
+
+    def hidden_characters(self, section: str) -> HiddenCharacters:
+        """Character-level hidden flags for one section (used by phrase families)."""
+        self.detection  # noqa: B018
+        return hide_characters(
+            section,
+            self._boilerplate,
+            self.config.ngram_length,
+            self.rules,
+            self._allow_phrases(),
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        """The model as plain data, in the shape of the model file."""
+        detection = self.detection
+        return {
+            "schema_version": SCHEMA_VERSION,
+            "config": dataclasses.asdict(self.config),
+            "threshold": detection.threshold,
+            "threshold_reason": detection.reason,
+            "boilerplate": list(detection.boilerplate),
+        }
+
+    def to_json(self) -> str:
+        """Deterministic JSON: the same model always gives the same bytes."""
+        return json.dumps(self.to_dict(), ensure_ascii=False, sort_keys=True, indent=1)
+
+    def fingerprint(self) -> str:
+        """SHA-256 of the model file content; an index can check it matches its model."""
+        return hashlib.sha256(self.to_json().encode("utf-8")).hexdigest()
+
+    def save(self, path: str | Path) -> None:
+        """Write the model file (JSON with ``schema_version``)."""
+        Path(path).write_text(self.to_json() + "\n", encoding="utf-8")
+
+    @classmethod
+    def load(cls, path: str | Path) -> Deboil:
+        """Read a model file written by save()."""
+        try:
+            data = json.loads(Path(path).read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as error:
+            raise DeboilError(f"cannot read model file {str(path)!r}: {error}") from error
+        return cls.from_dict(data)
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> Deboil:
+        if not isinstance(data, dict) or "schema_version" not in data:
+            raise DeboilError("not a deboil model: 'schema_version' is missing")
+        if data["schema_version"] != SCHEMA_VERSION:
+            raise ModelVersionError(
+                f"model schema {data['schema_version']}; this release reads {SCHEMA_VERSION}"
+            )
+        try:
+            model = cls(Config(**data["config"]))
+            detection = Detection(
+                int(data["threshold"]), str(data["threshold_reason"]), tuple(data["boilerplate"])
+            )
+        except (KeyError, TypeError) as error:
+            raise DeboilError(f"model file is incomplete or malformed: {error}") from error
+        model._set_detection(detection)
+        return model
+
+    def _set_detection(self, detection: Detection) -> None:
+        self._detection = detection
+        self._boilerplate = frozenset(detection.boilerplate)
+
+    def _allow_phrases(self) -> tuple[str, ...]:
+        return tuple(self.config.allow) + self.rules.allow

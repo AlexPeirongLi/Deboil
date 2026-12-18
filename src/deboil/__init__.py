@@ -10,18 +10,34 @@ from deboil.errors import (
     RulePackError,
     TooFewSectionsError,
 )
+from deboil.mask import Mask
+from deboil.model import Deboil, DeboilWarning
+from deboil.protect import RulePackWarning, builtin_pack_names, load_rulepacks
 
 try:
     __version__ = version("deboil")
 except PackageNotFoundError:  # pragma: no cover
     __version__ = "0.0.0"
 
+
+def hard_text(model: Deboil, sections: list[str]) -> list[str]:
+    """Sections without boilerplate, for embeddings and clustering. Never for the LLM."""
+    return [mask.hard_text() for mask in model.transform(sections)]
+
+
 __all__ = [
     "Config",
+    "Deboil",
     "DeboilError",
+    "DeboilWarning",
+    "Mask",
     "ModelVersionError",
     "NotFittedError",
     "RulePackError",
+    "RulePackWarning",
     "TooFewSectionsError",
     "__version__",
+    "builtin_pack_names",
+    "hard_text",
+    "load_rulepacks",
 ]

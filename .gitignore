@@ -14,5 +14,5 @@ venv/
 coverage.xml
 htmlcov/
 .cache/
-data/
+/data/
 *.deboil
