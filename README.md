@@ -33,6 +33,7 @@ deboil search examples/obras-pt.jsonl "qual a coima se o empreiteiro não verifi
 deboil fit corpus/ --model corpus.deboil                  # save the model
 deboil clean corpus/ --model corpus.deboil --out clean.jsonl
 deboil scan corpus/ --fail-above 0.4                      # exit code 3 in CI if too much boilerplate
+deboil scan corpus/ --format html --out report.html       # one offline HTML page
 ```
 
 Input is a folder of `.txt`/`.md` files, a `.jsonl` file (`--text-field`) or a `.csv`
