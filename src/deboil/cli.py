@@ -145,6 +145,21 @@ def _print_report(report: ScanReport, top: int, redact: bool) -> None:
         families.add_row(str(len(family.sections)), family.main, str(len(family.variants)))
     console.print(families)
 
+    if report.confusable_pairs:
+        pairs = Table(title="Confusable pairs (similarity with and without boilerplate)")
+        pairs.add_column("sections")
+        pairs.add_column("with", justify="right")
+        pairs.add_column("without", justify="right")
+        for pair in report.confusable_pairs[:top]:
+            first = report.section_ids[pair.first]
+            second = report.section_ids[pair.second]
+            pairs.add_row(
+                f"{first} / {second}",
+                f"{pair.plain_similarity:.2f}",
+                f"{pair.content_similarity:.2f}",
+            )
+        console.print(pairs)
+
     table = Table(title="Sections by boilerplate share")
     table.add_column("id")
     table.add_column("share", justify="right")
