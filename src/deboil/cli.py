@@ -6,8 +6,11 @@ Exit codes: 0 OK, 1 error, 2 wrong usage, 3 ``--fail-above`` limit passed.
 from __future__ import annotations
 
 import json
+import warnings
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, TextIO
 
 import typer
 import yaml
@@ -17,7 +20,7 @@ from rich.table import Table
 from deboil.errors import DeboilError
 from deboil.io import Section, read_documents, split_documents
 from deboil.mask import Mask
-from deboil.model import Deboil
+from deboil.model import Deboil, DeboilWarning
 from deboil.protect import builtin_pack_names, load_rulepack, load_rulepacks
 from deboil.report import ScanReport, build_scan_report, render_html
 from deboil.score import SoftBM25
@@ -56,6 +59,37 @@ ColumnOption = Annotated[str, typer.Option(help="Text column in .csv input.")]
 
 def main() -> None:
     app()
+
+
+@contextmanager
+def _warnings_to_console() -> Iterator[None]:
+    """Show model warnings as short console lines instead of Python warning text."""
+
+    def show(
+        message: Warning | str,
+        category: type[Warning],
+        filename: str,
+        lineno: int,
+        file: TextIO | None = None,
+        line: str | None = None,
+    ) -> None:
+        if issubclass(category, DeboilWarning):
+            errors.print(f"[yellow]warning:[/yellow] {message}")
+        else:
+            original(message, category, filename, lineno, file, line)
+
+    with warnings.catch_warnings():
+        original = warnings.showwarning
+        warnings.simplefilter("always", DeboilWarning)
+        # _load prints its own message for small collections.
+        warnings.filterwarnings("ignore", r"only \d+ sections", DeboilWarning)
+        warnings.showwarning = show
+        yield
+
+
+@app.callback()
+def _setup(context: typer.Context) -> None:
+    context.with_resource(_warnings_to_console())
 
 
 def _load(

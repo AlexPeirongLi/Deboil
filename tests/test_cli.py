@@ -148,3 +148,13 @@ def test_count_by_document(portuguese):
     assert result.exit_code == 0, result.output
     assert "documents" in json.loads(result.stdout)["threshold_reason"]
     assert run("scan", portuguese, "--count-by", "page").exit_code == 1
+
+
+def test_reusing_a_model_on_new_data_warns(portuguese, tmp_path):
+    model = tmp_path / "model.deboil"
+    assert run("fit", portuguese, "--model", model).exit_code == 0
+    chinese = tmp_path / "dams.jsonl"
+    shutil.copy(EXAMPLES / "dams-zh.jsonl", chinese)
+    result = run("scan", chinese, "--model", model)
+    assert result.exit_code == 0, result.output
+    assert "40 new sections since fit() on 40" in result.output

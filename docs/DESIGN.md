@@ -294,7 +294,7 @@ Sixteen design decisions are made; nine questions stay open, each with a propose
 | Final boilerplate weight | Keep 0.2 unless better on both STARD and JurisTCU |
 | Count per section or per document? | Per section by default; `--count-by document` (`fit(sections, documents)`) is built; compare both on LegalBench-RAG before changing the default |
 | MultiEURLEX licence | Check; if unclear, use EUR-Lex data with the source named |
-| Add sections without refitting | 0.1: saved model + warning above 20% new data; `partial_fit` in 0.5 |
+| Add sections without refitting | 0.1: saved model + warning above 20% new data (built: the model file keeps a 4-byte hash per fitted section; `transform()` warns once when unseen sections pass 20% of the fitted count); `partial_fit` in 0.5 |
 | numba or Rust speed-up | Not before users report more than 1 million sections |
 | Boilerplate weight inside questions | 1.0; test 0.5 in week 2 |
 | Topic guard | Research for 0.5 |

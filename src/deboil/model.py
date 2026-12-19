@@ -22,6 +22,12 @@ if TYPE_CHECKING:
 
 SCHEMA_VERSION = 1
 HARD_MINIMUM_SECTIONS = 5
+NEW_DATA_WARNING_SHARE = 0.2
+
+
+def section_hash(section: str) -> str:
+    """Short hash of a section, used only to tell fitted sections from new ones."""
+    return hashlib.blake2b(section.encode("utf-8"), digest_size=4).hexdigest()
 
 
 class DeboilWarning(UserWarning):
@@ -46,6 +52,10 @@ class Deboil:
         self.rules: RuleSet = load_rulepacks(self.config.protect)
         self._detection: Detection | None = None
         self._boilerplate: frozenset[str] = frozenset()
+        self._fitted_hashes: frozenset[str] = frozenset()
+        self._fitted_count = 0
+        self._new_hashes: set[str] = set()
+        self._warned_new_data = False
 
     @property
     def is_fitted(self) -> bool:
@@ -93,6 +103,7 @@ class Deboil:
                 stacklevel=2,
             )
         texts = [normalise(section).lowered for section in sections]
+        self._set_fitted_sections(len(sections), {section_hash(section) for section in sections})
         self._set_detection(
             detect(texts, self.config.ngram_length, self.config.min_share, documents)
         )
@@ -103,6 +114,7 @@ class Deboil:
         if isinstance(sections, str):
             raise DeboilError("transform() takes a list of sections, not a single string")
         self.detection  # noqa: B018  (raises NotFittedError before any work)
+        self._track_new_sections(sections)
         return [
             build_mask(
                 section,
@@ -147,6 +159,8 @@ class Deboil:
             "threshold": detection.threshold,
             "threshold_reason": detection.reason,
             "boilerplate": list(detection.boilerplate),
+            "fitted_sections": self._fitted_count,
+            "section_hashes": sorted(self._fitted_hashes),
         }
 
     def to_json(self) -> str:
@@ -186,11 +200,40 @@ class Deboil:
         except (KeyError, TypeError) as error:
             raise DeboilError(f"model file is incomplete or malformed: {error}") from error
         model._set_detection(detection)
+        hashes = data.get("section_hashes", [])
+        if not isinstance(hashes, list):
+            raise DeboilError("model file is malformed: 'section_hashes' must be a list")
+        model._set_fitted_sections(int(data.get("fitted_sections", 0)), set(map(str, hashes)))
         return model
 
     def _set_detection(self, detection: Detection) -> None:
         self._detection = detection
         self._boilerplate = frozenset(detection.boilerplate)
+
+    def _set_fitted_sections(self, count: int, hashes: set[str]) -> None:
+        self._fitted_count = count
+        self._fitted_hashes = frozenset(hashes)
+        self._new_hashes = set()
+        self._warned_new_data = False
+
+    def _track_new_sections(self, sections: Sequence[str]) -> None:
+        """Warn once when sections unseen by fit() pass 20% of the fitted collection."""
+        if self._warned_new_data or not self._fitted_count:
+            return
+        for section in sections:
+            digest = section_hash(section)
+            if digest not in self._fitted_hashes:
+                self._new_hashes.add(digest)
+        limit = NEW_DATA_WARNING_SHARE * self._fitted_count
+        if len(self._new_hashes) > limit:
+            self._warned_new_data = True
+            warnings.warn(
+                f"{len(self._new_hashes)} new sections since fit() on {self._fitted_count}; "
+                f"refit when more than "
+                f"{NEW_DATA_WARNING_SHARE:.0%} of the collection is new",
+                DeboilWarning,
+                stacklevel=3,
+            )
 
     def _allow_phrases(self) -> tuple[str, ...]:
         return tuple(self.config.allow) + self.rules.allow

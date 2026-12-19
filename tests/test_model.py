@@ -138,3 +138,39 @@ def test_counting_by_document_ignores_one_document_repeating_itself():
     by_document = Deboil().fit(sections, ["one"] * len(sections))
     assert by_section.boilerplate
     assert by_document.boilerplate == ()
+
+
+def test_no_new_data_warning_for_fitted_sections(portuguese_model):
+    portuguese_model.transform(toy_portuguese.sections)
+    portuguese_model.transform(toy_portuguese.sections[:5])
+
+
+def test_warns_once_when_new_sections_pass_a_fifth_of_the_collection():
+    model = Deboil().fit(toy_portuguese.sections)
+    new = [f"Cláusula nova número {number}." for number in range(9)]
+    model.transform(new[:8])
+    with pytest.warns(DeboilWarning, match=r"9 new sections since fit\(\) on 40"):
+        model.transform(new)
+    model.transform(toy_chinese.sections)
+
+
+def test_new_data_tracking_survives_save_and_load(tmp_path, portuguese_model):
+    path = tmp_path / "model.deboil"
+    portuguese_model.save(path)
+    loaded = Deboil.load(path)
+    loaded.transform(toy_portuguese.sections)
+    with pytest.warns(DeboilWarning, match="refit"):
+        loaded.transform(toy_chinese.sections)
+
+
+def test_model_files_without_section_hashes_do_not_warn(portuguese_model):
+    data = portuguese_model.to_dict()
+    del data["fitted_sections"], data["section_hashes"]
+    Deboil.from_dict(data).transform(toy_chinese.sections)
+
+
+def test_malformed_section_hashes(portuguese_model):
+    data = portuguese_model.to_dict()
+    data["section_hashes"] = "abc"
+    with pytest.raises(DeboilError, match="section_hashes"):
+        Deboil.from_dict(data)
