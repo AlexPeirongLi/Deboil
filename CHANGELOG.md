@@ -7,6 +7,13 @@ All notable changes are listed here. Versions follow [Semantic Versioning](https
 
 ### Changed
 
+- Search can score whole documents: pass `documents=` (the source of each section)
+  to `SoftBM25.index()`, and each section's score becomes its share of the best
+  section score plus `document_weight` (default 2) times its document's share of
+  the best document score. On by default in `deboil search` (`--document-weight`);
+  `document_key=` on the LangChain retriever, `score_documents=True` on the
+  LlamaIndex one. ContractNLI right document at rank 1: 0.320 plain, 0.646 with
+  templates, 0.774 with templates and document scores.
 - The automatic threshold is used only when the collection has a clear copied
   template (`min_prominence`, `--min-prominence`); otherwise nothing is hidden.
 - `Deboil.for_templates()` and `--templates` for collections built from one

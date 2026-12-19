@@ -124,6 +124,23 @@ def test_search_compare(portuguese):
     assert "boilerplate" in result.output
 
 
+def test_search_scores_whole_documents(tmp_path):
+    from tests.test_bm25 import template_contracts
+
+    sections, documents = template_contracts()
+    for party in dict.fromkeys(documents):
+        body = [text for text, name in zip(sections, documents, strict=True) if name == party]
+        (tmp_path / f"{party.lower()}.txt").write_text("\n\n".join(body), encoding="utf-8")
+    query = "how many days written notice to end the Dunmore agreement"
+    common = ("search", tmp_path, query, "--split", "paragraph", "-k", "1", "--templates")
+    with_documents = run(*common, "--compare")
+    assert with_documents.exit_code == 0, with_documents.output
+    assert with_documents.output.count("dunmore.txt") == 2
+    sections_only = run(*common, "--compare", "--document-weight", "0")
+    assert sections_only.exit_code == 0, sections_only.output
+    assert "acme.txt" in sections_only.output
+
+
 def test_search_original_preview_with_protect(portuguese):
     result = run("search", portuguese, "andaimes", "--preview", "original", "--protect", "pt-law")
     assert result.exit_code == 0, result.output

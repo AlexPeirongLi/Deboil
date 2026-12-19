@@ -27,6 +27,8 @@ class DeboilRetriever(BaseRetriever):
     """Soft BM25 over LangChain documents. Returns the original documents.
 
     Combine it with a dense retriever in ``EnsembleRetriever`` for hybrid search.
+    Set ``document_key`` to the metadata field naming the source file (often
+    ``"source"``) so whole documents are scored too.
     """
 
     model_config = ConfigDict(arbitrary_types_allowed=True)
@@ -36,13 +38,25 @@ class DeboilRetriever(BaseRetriever):
     k: int = 4
     weight: float = 0.2
     length: LengthMode = "plain"
+    document_key: str | None = None
+    document_weight: float = 2.0
     _index: SoftBM25 = PrivateAttr()
 
     def model_post_init(self, context: Any) -> None:
         texts = [document.page_content for document in self.documents]
         if not self.model.is_fitted:
             self.model.fit(texts)
-        self._index = SoftBM25(self.model, weight=self.weight, length=self.length).index(texts)
+        documents = (
+            [str(document.metadata.get(self.document_key, "")) for document in self.documents]
+            if self.document_key
+            else None
+        )
+        self._index = SoftBM25(
+            self.model,
+            weight=self.weight,
+            length=self.length,
+            document_weight=self.document_weight,
+        ).index(texts, documents=documents)
 
     @classmethod
     def from_documents(

@@ -30,6 +30,11 @@ wording counts once per input document instead of once per section, so a phrase
 that one long document repeats in every article is not treated as boilerplate.
 The automatic threshold is then chosen from document counts.
 
+`--document-weight VALUE` (search only, default `2`): sections are ranked by
+their own score plus VALUE times the score of their whole input document, both
+relative to the best match, so the sections of the best-matching document come
+first. `0` ranks sections on their own. With `--compare` both columns use it.
+
 `--templates`: the documents share a template (NDAs, leases, forms), so the most
 common repeat is always treated as boilerplate. This helps pick the right
 document among look-alikes; it does not help find the passage.

@@ -113,3 +113,66 @@ def test_index_masks_checks_its_input(chinese_model):
         SoftBM25(chinese_model).index_masks([])
     with pytest.raises(DeboilError, match="2 ids for 3 sections"):
         SoftBM25(chinese_model).index_masks(masks, ids=["a", "b"])
+
+
+def template_contracts():
+    parties = ["Acme", "Brightwater", "Calder", "Dunmore", "Ellery", "Fairholt"]
+    clauses = [
+        "Either party may end this agreement by giving thirty days written notice.",
+        "The receiving party shall keep all confidential information secret.",
+        "This agreement is governed by the laws of England and Wales.",
+    ]
+    sections, documents = [], []
+    for party in parties:
+        sections.append(f"This agreement is made between {party} Limited and the supplier.")
+        documents.append(party)
+        for clause in clauses:
+            sections.append(clause)
+            documents.append(party)
+    return sections, documents
+
+
+def test_document_scores_find_the_named_contract():
+    sections, documents = template_contracts()
+    model = Deboil(min_prominence=None).fit(sections)
+    query = "how many days written notice to end the Dunmore agreement"
+    sections_only = SoftBM25(model, weight=1.0).index(sections).search(query, 1)[0]
+    assert documents[sections_only.position] == "Acme"
+    engine = SoftBM25(model, weight=1.0).index(sections, documents=documents)
+    best = engine.search(query, 1)[0]
+    assert documents[best.position] == "Dunmore"
+    assert "notice" in sections[best.position]
+    assert engine.document_count == 6
+
+
+def test_document_weight_zero_or_no_documents_gives_plain_scores(portuguese_model):
+    sections = toy_portuguese.sections
+    query = toy_portuguese.queries[0]
+    reference = SoftBM25(portuguese_model).index(sections).get_scores(query)
+    halves = ["first" if position % 2 else "second" for position in range(len(sections))]
+    off = SoftBM25(portuguese_model, document_weight=0).index(sections, documents=halves)
+    numpy.testing.assert_array_equal(off.get_scores(query), reference)
+
+
+def test_one_document_keeps_the_section_order(portuguese_model):
+    sections = toy_portuguese.sections
+    query = toy_portuguese.queries[0]
+    plain = SoftBM25(portuguese_model).index(sections)
+    single = SoftBM25(portuguese_model).index(sections, documents=["all"] * len(sections))
+    assert [hit.position for hit in single.search(query, 5)] == [
+        hit.position for hit in plain.search(query, 5)
+    ]
+    assert single.document_count == 1
+
+
+def test_document_names_are_checked(chinese_model):
+    with pytest.raises(DeboilError, match="document_weight"):
+        SoftBM25(chinese_model, document_weight=-1)
+    with pytest.raises(DeboilError, match="1 document names for 40 sections"):
+        SoftBM25(chinese_model).index(toy_chinese.sections, documents=["one"])
+
+
+def test_query_with_no_known_words_scores_zero_with_documents(chinese_model):
+    sections = toy_chinese.sections
+    engine = SoftBM25(chinese_model).index(sections, documents=["a", "b"] * 20)
+    assert not engine.get_scores("xyzzy").any()

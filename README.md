@@ -23,6 +23,16 @@ came first for 64.6% of questions, against 32.0% with plain BM25. It does not he
 find the right passage inside a document, and on collections without a shared
 template it can make search worse.
 
+Tell the index which document each section comes from and it also scores whole
+documents, then ranks the sections of the best-matching document first. The few
+words that tell look-alike documents apart (party names, addresses, products)
+are spread over many sections, so a single section rarely carries enough of
+them. On the same 500 fresh ContractNLI questions this lifted the right document
+at rank 1 to 77.4% with `for_templates()` (68.0% without it), and character
+recall of the top 8 sections from 8.8% to 44.8%. On CUAD it doubled top-8 recall
+(4.3% to 9.4%) without templates. The CLI does this by default
+(`--document-weight`, 0 turns it off).
+
 Status: early development. Documentation: <https://alexpeirongli.github.io/deboil/>
 
 ## Install
@@ -38,7 +48,7 @@ from deboil import Deboil, SoftBM25
 
 model = Deboil().fit(sections)                 # learn the boilerplate once
 # model = Deboil.for_templates().fit(sections) # documents built from one template
-hits = SoftBM25(model).index(sections).search("question", k=8)
+hits = SoftBM25(model).index(sections, documents=file_names).search("question", k=8)
 masks = model.transform(sections)              # one Mask per section
 clean = [mask.hard_text() for mask in masks]   # for clustering and embeddings only
 ```

@@ -150,6 +150,7 @@ YAML files with `protect` (never hidden: standard codes, article and law referen
 - IDF from the full text. Content-only IDF made boilerplate words look rare and was worse (Portuguese mean rank 6.12 against 3.75).
 - Lucene form without the (k1+1) factor, so scores match bm25s and Elasticsearch.
 - Own numpy code with precalculated scores, because bm25s has no option for per-word weights or custom lengths.
+- Document scores: when the index knows each section's source document, whole documents are scored with the same formula (term counts and lengths summed over the document, IDF over documents). A section's score is section / best section + `document_weight` (default 2) × document / best document. This was the largest gain for picking the right document among look-alikes (ContractNLI, 500 fresh questions: right document at rank 1 0.320 plain, 0.646 templates, 0.680 plain + document scores, 0.774 templates + document scores; top-8 character recall 0.088 → 0.448). It also raised top-8 recall on CUAD (0.043 → 0.094 plain) and MAUD (0.003 → 0.022 plain). Weights 0.5–2 were tried on the other questions; 2 kept the best recall. About 20% of ContractNLI questions name parties that appear only in the file name, so text alone cannot reach 1.0.
 - Hybrid search: Reciprocal Rank Fusion, 1/(60 + rank). The index is linked to the model hash.
 
 ### Command-line tool
@@ -269,7 +270,7 @@ If neither passes, choose in week 3:
 
 ## Decisions log and open questions
 
-Sixteen design decisions are made; nine questions stay open, each with a proposed default to test in weeks 1–3.
+Seventeen design decisions are made; nine questions stay open, each with a proposed default to test in weeks 1–3.
 
 **Decided:**
 
@@ -291,6 +292,7 @@ Sixteen design decisions are made; nine questions stay open, each with a propose
 | Never ship dataset text | Licences |
 | Targets written before the first run | Prevents cherry-picking claims |
 | 4 core dependencies; hard text never goes to the LLM | Adoption; safety |
+| Score whole documents next to sections when the source document is known (weight 2) | Right document at rank 1 on ContractNLI 0.646 → 0.774 with templates; top-8 recall up on ContractNLI, CUAD and MAUD |
 
 **Open questions:**
 

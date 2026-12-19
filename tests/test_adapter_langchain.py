@@ -72,3 +72,21 @@ def test_transformer_adds_metadata_and_keeps_content(documents, chinese_model):
 def test_default_model_is_fitted_on_the_documents(documents):
     retriever = DeboilRetriever(documents=documents, model=Deboil(), length="content")
     assert retriever.model.threshold == 8
+
+
+def test_retriever_scores_whole_documents_by_metadata_key():
+    from tests.test_bm25 import template_contracts
+
+    sections, names = template_contracts()
+    documents = [
+        Document(page_content=text, metadata={"source": name})
+        for text, name in zip(sections, names, strict=True)
+    ]
+    query = "how many days written notice to end the Dunmore agreement"
+    model = Deboil(min_prominence=None)
+    grouped = DeboilRetriever.from_documents(
+        documents, model, k=1, weight=1.0, document_key="source"
+    )
+    assert grouped.invoke(query)[0].metadata["source"] == "Dunmore"
+    ungrouped = DeboilRetriever.from_documents(documents, model, k=1, weight=1.0)
+    assert ungrouped.invoke(query)[0].metadata["source"] == "Acme"
