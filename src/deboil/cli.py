@@ -1,4 +1,4 @@
-"""Command-line interface: ``deboil scan | clean | fit | search | allow``.
+"""Command-line interface: ``deboil scan | clean | fit | search | diff | keys | allow``.
 
 Exit codes: 0 OK, 1 error, 2 wrong usage, 3 ``--fail-above`` limit passed.
 """
@@ -17,8 +17,10 @@ import yaml
 from rich.console import Console
 from rich.table import Table
 
+from deboil.differences import DocumentDifferences, template_differences
 from deboil.errors import DeboilError
 from deboil.io import Section, read_documents, split_documents
+from deboil.keys import document_keys
 from deboil.mask import Mask
 from deboil.model import Deboil, DeboilWarning
 from deboil.protect import builtin_pack_names, load_rulepack, load_rulepacks
@@ -37,7 +39,9 @@ app = typer.Typer(
 console = Console()
 errors = Console(stderr=True)
 
-PathArgument = Annotated[Path, typer.Argument(help="Folder of .txt/.md, a .jsonl or a .csv file.")]
+PathArgument = Annotated[
+    Path, typer.Argument(help="Folder of .txt/.md/.pdf/.docx files, a .jsonl or a .csv file.")
+]
 ModelOption = Annotated[
     Path | None, typer.Option("--model", help="Use a model saved by 'deboil fit'.")
 ]
@@ -452,6 +456,142 @@ def search(
         row.append(cell(soft[rank].position, soft[rank].score))
         table.add_row(*row)
     console.print(table)
+
+
+@app.command()
+def diff(
+    path: PathArgument,
+    document: Annotated[
+        list[str] | None,
+        typer.Option("--document", help="Show only this input file; repeat for several."),
+    ] = None,
+    output_format: Annotated[str, typer.Option("--format", help="terminal or json.")] = "terminal",
+    common_share: Annotated[
+        float,
+        typer.Option(help="A template phrase is missing if at least this share of files has it."),
+    ] = 0.5,
+    model_path: ModelOption = None,
+    protect: ProtectOption = None,
+    split: SplitOption = "none",
+    text_field: TextFieldOption = "text",
+    column: ColumnOption = "text",
+    count_by: CountByOption = "section",
+    max_flagged_share: MaxFlaggedOption = "off",
+    min_prominence: ProminenceOption = "2",
+    templates: TemplatesOption = False,
+) -> None:
+    """Show what each file adds to the shared template, and which template phrases it lacks."""
+    if output_format not in ("terminal", "json"):
+        raise typer.BadParameter("use terminal or json", param_hint="--format")
+    try:
+        model, sections = _load(
+            path,
+            model_path,
+            protect,
+            split,
+            text_field,
+            column,
+            count_by,
+            max_flagged_share,
+            min_prominence,
+            templates,
+        )
+        texts = [section.text for section in sections]
+        names = [section.document_id for section in sections]
+        results = template_differences(model, texts, names, common_share=common_share)
+    except DeboilError as error:
+        raise _fail(error) from error
+    if document:
+        unknown = sorted(set(document) - set(names))
+        if unknown:
+            raise _fail(DeboilError(f"no input file named {', '.join(unknown)}"))
+        results = [result for result in results if result.document in document]
+    if not model.boilerplate:
+        errors.print(
+            "[yellow]warning:[/yellow] no shared template found, so every passage counts as "
+            "added; use --templates if the files come from one template"
+        )
+    if output_format == "json":
+        typer.echo(json.dumps(_differences_data(results, sections), ensure_ascii=False, indent=2))
+        return
+    for result in results:
+        console.print(
+            f"[bold]{result.document}[/bold]  {result.template_share:.0%} template wording, "
+            f"{len(result.added)} added passages, {len(result.missing)} missing template phrases"
+        )
+        for passage in result.added:
+            console.print(f"  [green]+[/green] {_shorten(passage.text, 100)}", highlight=False)
+        for phrase in result.missing:
+            console.print(f"  [red]-[/red] {_shorten(phrase, 100)}", highlight=False)
+
+
+def _differences_data(
+    results: list[DocumentDifferences], sections: list[Section]
+) -> list[dict[str, object]]:
+    return [
+        {
+            "document": result.document,
+            "template_share": round(result.template_share, 4),
+            "added": [
+                {
+                    "section": sections[passage.section].id,
+                    "start": passage.start,
+                    "end": passage.end,
+                    "text": passage.text,
+                }
+                for passage in result.added
+            ],
+            "missing": list(result.missing),
+        }
+        for result in results
+    ]
+
+
+@app.command()
+def keys(
+    path: PathArgument,
+    count: Annotated[int, typer.Option(help="Key phrases per file.")] = 8,
+    output_format: Annotated[str, typer.Option("--format", help="terminal or json.")] = "terminal",
+    model_path: ModelOption = None,
+    protect: ProtectOption = None,
+    split: SplitOption = "none",
+    text_field: TextFieldOption = "text",
+    column: ColumnOption = "text",
+    count_by: CountByOption = "section",
+    max_flagged_share: MaxFlaggedOption = "off",
+    min_prominence: ProminenceOption = "2",
+    templates: TemplatesOption = False,
+) -> None:
+    """List the phrases that tell each file apart from the others (for chunk headers)."""
+    if output_format not in ("terminal", "json"):
+        raise typer.BadParameter("use terminal or json", param_hint="--format")
+    try:
+        model, sections = _load(
+            path,
+            model_path,
+            protect,
+            split,
+            text_field,
+            column,
+            count_by,
+            max_flagged_share,
+            min_prominence,
+            templates,
+        )
+        found = document_keys(
+            model,
+            [section.text for section in sections],
+            [section.document_id for section in sections],
+            count=count,
+        )
+    except DeboilError as error:
+        raise _fail(error) from error
+    if output_format == "json":
+        typer.echo(json.dumps(found, ensure_ascii=False, indent=2))
+        return
+    for name, phrases in found.items():
+        joined = "; ".join(" ".join(phrase.split()) for phrase in phrases)
+        console.print(f"[bold]{name}[/bold]  {joined}", highlight=False)
 
 
 @app.command()
