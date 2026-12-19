@@ -29,3 +29,21 @@ def ndcg_at(ranked: Sequence[Hashable], relevant: Set[Hashable], k: int) -> floa
     gain = sum(1 / math.log2(rank + 1) for rank in hits)
     ideal = sum(1 / math.log2(rank + 1) for rank in range(1, min(k, len(relevant)) + 1))
     return gain / ideal
+
+
+def character_recall(
+    retrieved: Sequence[tuple[str, int, int]], answers: Sequence[tuple[str, int, int]]
+) -> float:
+    """Share of answer characters inside the retrieved ranges, as in LegalBench-RAG.
+
+    Ranges are ``(document, start, end)``. Retrieved ranges must not overlap each other.
+    """
+    total = sum(end - start for _, start, end in answers)
+    if not total:
+        raise ValueError("a question needs at least one non-empty answer span")
+    found = 0
+    for document, start, end in answers:
+        for retrieved_document, retrieved_start, retrieved_end in retrieved:
+            if retrieved_document == document:
+                found += max(0, min(end, retrieved_end) - max(start, retrieved_start))
+    return found / total

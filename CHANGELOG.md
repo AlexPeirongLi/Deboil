@@ -27,4 +27,5 @@ All notable changes are listed here. Versions follow [Semantic Versioning](https
 - A warning when a saved model is used on a collection that is more than 20% new.
 - `examples/leases`: a self-written rental agreement collection for the demo.
 - `deboil.eval`: recall, MRR and nDCG, a paired randomisation test with bootstrap
-  intervals, `compare()` for two engines, and a STARD loader; `benchmarks/stard.py`.
+  intervals, `compare()` for two engines, STARD and LegalBench-RAG-mini loaders,
+  character recall; `benchmarks/stard.py` and `benchmarks/legalbench_rag.py`.

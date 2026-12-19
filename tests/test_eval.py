@@ -6,13 +6,16 @@ from deboil import Deboil, DeboilError, SoftBM25
 from deboil.eval import (
     Benchmark,
     Question,
+    character_recall,
     compare,
     datasets,
+    load_legalbench_rag,
     load_stard,
     ndcg_at,
     paired_test,
     recall_at,
     reciprocal_rank,
+    score,
 )
 from tests.data import toy_portuguese
 
@@ -137,3 +140,128 @@ def test_default_cache_folder(monkeypatch, tmp_path):
     monkeypatch.delenv("DEBOIL_CACHE", raising=False)
     monkeypatch.setenv("HOME", str(tmp_path))
     assert datasets.cache_folder() == tmp_path / ".cache" / "deboil"
+
+
+def write_legalbench(root, extra_tests=0):
+    (root / "corpus" / "cuad").mkdir(parents=True)
+    documents = {
+        "cuad/alpha.txt": "The supplier delivers goods monthly. " * 20,
+        "cuad/beta_ notes.txt": "Payment is due within thirty days of invoice. " * 15,
+    }
+    for name, text in documents.items():
+        (root / "corpus" / name).write_text(text, encoding="utf-8")
+    (root / "benchmarks").mkdir()
+    alpha = documents["cuad/alpha.txt"]
+    tests = [
+        {
+            "query": "when are goods delivered",
+            "snippets": [{"file_path": "cuad/alpha.txt", "span": [0, 36], "answer": alpha[:36]}],
+        },
+        {
+            "query": "when is payment due",
+            "snippets": [
+                {
+                    "file_path": "cuad/beta: notes.txt",
+                    "span": [480, 520],
+                    "answer": documents["cuad/beta_ notes.txt"][480:520],
+                }
+            ],
+        },
+    ]
+    tests += [dict(tests[0], query=f"filler {number}") for number in range(extra_tests)]
+    for subset in ("privacy_qa", "contractnli", "maud", "cuad"):
+        content = {"tests": tests if subset == "cuad" else []}
+        (root / "benchmarks" / f"{subset}.json").write_text(json.dumps(content), encoding="utf-8")
+    return documents
+
+
+def test_load_legalbench_rag_chunks_and_marks_answers(tmp_path):
+    write_legalbench(tmp_path)
+    benchmark = load_legalbench_rag(tmp_path, chunk_size=200)
+    assert benchmark.ids[0] == "cuad/alpha.txt:0"
+    assert benchmark.locations[0] == ("cuad/alpha.txt", 0, 200)
+    first, second = benchmark.questions
+    assert first.relevant == {"cuad/alpha.txt:0"}
+    assert first.group == "cuad"
+    assert second.relevant == {"cuad/beta: notes.txt:400"}
+    assert second.spans == (("cuad/beta: notes.txt", 480, 520),)
+
+
+def test_character_recall_and_document_metrics(tmp_path):
+    write_legalbench(tmp_path)
+    benchmark = load_legalbench_rag(tmp_path, chunk_size=20)
+    question = benchmark.questions[0]
+    assert score(benchmark, "charrecall@1", [0], question) == pytest.approx(20 / 36)
+    assert score(benchmark, "charrecall@2", [0, 1], question) == 1.0
+    assert score(benchmark, "document@1", [0], question) == 1.0
+    assert score(benchmark, "document@1", [len(benchmark.ids) - 1], question) == 0.0
+    assert character_recall([("other", 0, 10)], [("doc", 0, 5)]) == 0.0
+    with pytest.raises(ValueError, match="answer span"):
+        character_recall([], [("doc", 3, 3)])
+
+
+def test_span_metrics_need_locations():
+    benchmark = Benchmark("ids only", ["a"], ["text"], [Question("q", "text", frozenset({"a"}))])
+    with pytest.raises(ValueError, match="locations"):
+        score(benchmark, "charrecall@1", [0], benchmark.questions[0])
+
+
+def test_compare_on_a_span_benchmark(tmp_path):
+    write_legalbench(tmp_path)
+    benchmark = load_legalbench_rag(tmp_path, chunk_size=100)
+    model = Deboil(min_share=0.9).fit(benchmark.sections)
+    plain = SoftBM25(model, weight=1.0).index(benchmark.sections)
+    soft = SoftBM25(model).index(benchmark.sections)
+    results = compare(plain, soft, benchmark, ["charrecall@2", "document@1"])
+    assert [result.metric for result in results] == ["charrecall@2", "document@1"]
+    assert results[1].baseline == 1.0
+
+
+def test_legalbench_mini_sample_is_seeded_and_leaves_random_alone(tmp_path):
+    import random
+
+    write_legalbench(tmp_path, extra_tests=200)
+    random.seed(5)
+    expected = random.random()
+    random.seed(5)
+    first = load_legalbench_rag(tmp_path)
+    assert random.random() == expected
+    assert len(first.questions) == 194
+    again = load_legalbench_rag(tmp_path)
+    assert [q.text for q in first.questions] == [q.text for q in again.questions]
+
+
+def test_legalbench_rcts_chunking_keeps_the_text(tmp_path):
+    pytest.importorskip("langchain_text_splitters")
+    documents = write_legalbench(tmp_path)
+    benchmark = load_legalbench_rag(tmp_path, chunking="rcts", chunk_size=120)
+    alpha = "".join(
+        text
+        for (name, _, _), text in zip(benchmark.locations, benchmark.sections, strict=True)
+        if name == "cuad/alpha.txt"
+    )
+    assert alpha == documents["cuad/alpha.txt"]
+    assert max(len(section) for section in benchmark.sections) <= 120
+
+
+@pytest.mark.parametrize(
+    ("change", "message"),
+    [
+        ("no_folders", "benchmarks/ and corpus/"),
+        ("missing_file", "is missing"),
+        ("wrong_span", "does not match"),
+        ("bad_chunking", "chunking must be"),
+    ],
+)
+def test_legalbench_errors(tmp_path, change, message):
+    if change != "no_folders":
+        write_legalbench(tmp_path)
+    if change == "missing_file":
+        (tmp_path / "corpus" / "cuad" / "alpha.txt").unlink()
+    if change == "wrong_span":
+        path = tmp_path / "benchmarks" / "cuad.json"
+        data = json.loads(path.read_text(encoding="utf-8"))
+        data["tests"][0]["snippets"][0]["answer"] = "something else"
+        path.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(DeboilError, match=message):
+        load_legalbench_rag(tmp_path, chunking="pages" if change == "bad_chunking" else "naive")

@@ -50,3 +50,16 @@ for result in compare(plain, soft, benchmark, ["recall@100", "mrr@10"]):
 ::: deboil.eval.paired_test
 
 ::: deboil.eval.load_stard
+
+LegalBench-RAG-mini reads a local copy of the official data (the download is a
+Dropbox folder linked from the benchmark's repository) and measures character
+recall with `charrecall@k`, or `document@k` for "an answer document is in the top k":
+
+```python
+from deboil.eval import load_legalbench_rag
+
+benchmark = load_legalbench_rag("LegalBench-RAG", chunking="naive")
+compare(plain, soft, benchmark, ["charrecall@8", "document@1"])
+```
+
+::: deboil.eval.load_legalbench_rag
