@@ -6,17 +6,22 @@
 | `deboil clean PATH --out OUT` | Writes hard text as JSONL (id, text, hard_text, share, spans) or one .txt per section |
 | `deboil fit PATH --model m.deboil` | Saves the model; the other commands accept `--model` and warn once more than 20% of the sections are new |
 | `deboil search PATH "question" --compare` | Plain BM25 and deboil side by side |
+| `deboil diff PATH --templates` | What each file adds to the shared template, and which template phrases it lacks |
+| `deboil keys PATH` | The phrases that tell each file apart, for chunk headers before embedding |
 | `deboil allow "phrase" --pack my.yaml` | Adds a phrase that must never be hidden |
 | `deboil packs` | Lists the built-in rule packs |
 
 ## Input
 
-- a folder of `.txt` or `.md` files (one section per file unless you split);
+- a folder of `.txt`, `.md`, `.pdf` or `.docx` files (one section per file unless
+  you split); PDF needs `pip install "deboil[pdf]"`, Word `"deboil[docx]"`;
 - a `.jsonl` file, text in `text` or `--text-field NAME`, id in `id`;
 - a `.csv` file, text in `text` or `--column NAME`, id in `id`.
 
-Files are read as UTF-8; a byte-order mark is ignored. Convert PDF and Word
-files first, for example with docling, pymupdf or markitdown.
+Text files are read as UTF-8; a byte-order mark is ignored. PDF pages are joined
+with blank lines, and Word headings become Markdown headings, so `--split heading`
+follows the document's structure. Scanned PDFs need OCR first; for complex layouts
+(tables, columns) a converter such as docling or markitdown gives better text.
 
 ## Splitting
 
@@ -48,6 +53,17 @@ document among look-alikes; it does not help find the passage.
 sharply the copied template must stand out in the histogram; below that,
 nothing is hidden. `--max-flagged-share SHARE | off` (default `off`): raise the
 threshold until at most SHARE of tokens are flagged.
+
+## Diff and keys options
+
+- `deboil diff`: `--document FILE` (repeat for several) shows only those files;
+  `--common-share SHARE` (default 0.5): a template phrase counts as missing from a
+  file when at least SHARE of the files contain it; `--format terminal | json`.
+  Without `--templates` most collections show no template, and every passage
+  counts as added.
+- `deboil keys`: `--count N` (default 8) phrases per file; `--format terminal | json`.
+
+See [Look-alike documents](look-alike-documents.md).
 
 ## Scan options
 

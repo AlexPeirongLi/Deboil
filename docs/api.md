@@ -15,6 +15,16 @@ a note in the changelog.
 
 ::: deboil.Hit
 
+::: deboil.DocumentHit
+
+::: deboil.document_keys
+
+::: deboil.with_keys
+
+::: deboil.differences.template_differences
+
+::: deboil.differences.DocumentDifferences
+
 ::: deboil.hard_text
 
 ::: deboil.similarity_matrix

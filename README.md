@@ -46,6 +46,15 @@ document at rank 1 to 91.4% and top-8 recall to 60.3%. It never fired on CUAD or
 MAUD, whose company names are in the text. It reads file names as text, so turn
 it off with `match_document_names=False` when names are hashes, numbers or misleading.
 
+For embeddings over look-alike documents, deboil can pick the document and let
+the vector store rank passages inside it (`search_documents`), or write each
+document's distinctive phrases in front of its chunks before embedding
+(`document_keys`, `with_keys`). On ContractNLI with bge-small embeddings, routing
+lifted the right document at rank 1 from 18.8% to 92.6% and top-8 recall from
+6.2% to 62.8%. `deboil diff` shows what each contract adds to the shared template
+and which standard phrases it lacks. See
+[Look-alike documents](https://alexpeirongli.github.io/deboil/look-alike-documents/).
+
 Status: early development. Documentation: <https://alexpeirongli.github.io/deboil/>
 
 ## Install
@@ -75,13 +84,16 @@ deboil fit corpus/ --model corpus.deboil                  # save the model
 deboil clean corpus/ --model corpus.deboil --out clean.jsonl
 deboil scan corpus/ --fail-above 0.4                      # exit code 3 in CI if too much boilerplate
 deboil scan corpus/ --format html --out report.html       # one offline HTML page
+deboil diff contracts/ --templates --split heading        # what each contract changes
+deboil keys contracts/                                    # distinctive phrases per file
 ```
 
 `examples/leases` holds 28 made-up rental agreements (308 sections) whose clauses
 share one long breach paragraph. Plain BM25 answers the pet question with breach
 paragraphs; deboil returns the pet clauses. `scripts/make_leases.py` regenerates them.
 
-Input is a folder of `.txt`/`.md` files, a `.jsonl` file (`--text-field`) or a `.csv`
+Input is a folder of `.txt`/`.md`/`.pdf`/`.docx` files (PDF and Word need
+`pip install "deboil[pdf,docx]"`), a `.jsonl` file (`--text-field`) or a `.csv`
 file (`--column`). `--split paragraph | heading | article | regex:PATTERN` cuts
 documents into sections; `article` uses the rule packs' patterns (第X条, Artigo X.º).
 

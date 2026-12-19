@@ -113,7 +113,10 @@ hits = SoftBM25(db).index(texts).search("query", k=8)
 | `.scan()` | Builds the scan report | ScanReport |
 | `.save(path)` / `Deboil.load(path)` | Saves or loads the model (JSON, `schema_version`) | – |
 | `SoftBM25(db, weight=0.2, k1=1.5, b=0.75, length="plain")` `.index()` `.search(q, k)` | Soft search | list of Hit (position, id, score) |
+| `.search_documents(q, k)` (after `index(..., documents=)`) | Best whole documents, to filter a vector store | list of DocumentHit (name, score) |
 | `hard_text(db, sections)` | Text without boilerplate, for embeddings | list of str |
+| `document_keys(db, sections, documents)` / `with_keys(sections, documents, keys)` | Distinctive phrases per document / chunks with a key header, for embeddings | dict of lists / list of str |
+| `differences.template_differences(db, sections, documents)` | Per document: added passages and missing common template phrases | list of DocumentDifferences |
 | `similarity_matrix(db, sections, method=...)` | Pairwise similarity (TF-IDF or your embedder) | numpy array |
 
 - **Mask** (frozen dataclass): original text, scoring tokens, a boilerplate flag per token, character spans in the original, protected spans, boilerplate share. Questions are tokenized but never masked.
@@ -162,11 +165,13 @@ YAML files with `protect` (never hidden: standard codes, article and law referen
 | `deboil clean PATH --out OUT` | Writes hard text or JSONL (id, text, hard\_text, share, spans) |
 | `deboil fit PATH --model m.deboil` | Saves the model; other commands take `--model` |
 | `deboil search PATH "question" --compare` | Plain BM25 and deboil side by side (the demo) |
+| `deboil diff PATH --templates` | Per file: what it adds to the template, which template phrases it lacks |
+| `deboil keys PATH` | Distinctive phrases per file, for chunk headers |
 | `deboil bench DATASET` | Runs the benchmarks (`deboil[eval]`) |
 | `deboil allow "phrase" --pack my.yaml` | Adds a phrase to your allow list |
 | `deboil packs` | Lists the built-in rule packs |
 
-- Input: a folder of .txt or .md, .jsonl (`--text-field`), .csv (`--column`); read as UTF-8 with BOM handling. PDF and Word: convert first (docling, pymupdf, markitdown).
+- Input: a folder of .txt, .md, .pdf (`deboil[pdf]`) or .docx (`deboil[docx]`), .jsonl (`--text-field`), .csv (`--column`); text read as UTF-8 with BOM handling. Word headings become Markdown headings; scanned PDFs need OCR first.
 - `--split none | paragraph | heading | article | regex:PATTERN`; “article” uses the rule-pack split patterns (第X条, Artigo X.º, Section X, Article X). Warning below 20 sections.
 - `--count-by section | document`: count each run once per section (default) or once per input document.
 - Exit codes: 0 OK, 1 error, 2 wrong usage, 3 `--fail-above` limit passed.
@@ -271,7 +276,7 @@ If neither passes, choose in week 3:
 
 ## Decisions log and open questions
 
-Eighteen design decisions are made; nine questions stay open, each with a proposed default to test in weeks 1–3.
+Twenty design decisions are made; nine questions stay open, each with a proposed default to test in weeks 1–3.
 
 **Decided:**
 
@@ -294,6 +299,8 @@ Eighteen design decisions are made; nine questions stay open, each with a propos
 | Targets written before the first run | Prevents cherry-picking claims |
 | 4 core dependencies; hard text never goes to the LLM | Adoption; safety |
 | Document names only for question words absent from the text | ContractNLI 0.762 → 0.914; all name words cost CUAD 6 points |
+| Route questions to a document for embeddings (`search_documents`), and document keys as chunk headers | Dense retrieval over look-alike NDAs picks the wrong document (ContractNLI bge-small: right document 0.188, 93% of top-8 chunks from wrong documents). Routing: 0.926, top-8 recall 0.062 → 0.628; keys header: 0.410 / 0.279 (pre-registered, benchmarks/keys) |
+| Read PDF and Word through optional extras | Contracts arrive as PDF and Word; pypdf and python-docx are small, pure-Python extras, so the core stays at 4 dependencies |
 | Score whole documents next to sections when asked (weight 2; CLI: with `--templates`) | Right document at rank 1 on ContractNLI 0.646 → 0.774 with templates; top-8 recall up on ContractNLI, CUAD and MAUD; hurts STARD, where answers span laws |
 
 **Open questions:**
