@@ -105,3 +105,11 @@ def test_misuse(chinese_model):
     engine.index(toy_chinese.sections)
     with pytest.raises(DeboilError, match="k must be"):
         engine.search("query", k=0)
+
+
+def test_index_masks_checks_its_input(chinese_model):
+    masks = chinese_model.transform(toy_chinese.sections[:3])
+    with pytest.raises(DeboilError, match="empty"):
+        SoftBM25(chinese_model).index_masks([])
+    with pytest.raises(DeboilError, match="2 ids for 3 sections"):
+        SoftBM25(chinese_model).index_masks(masks, ids=["a", "b"])

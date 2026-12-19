@@ -89,6 +89,10 @@ class SoftBM25:
 
     def index_masks(self, masks: Sequence[Mask], ids: Sequence[str] | None = None) -> SoftBM25:
         """Index masks that were already built with this index's model."""
+        if ids is not None and len(ids) != len(masks):
+            raise DeboilError(f"{len(ids)} ids for {len(masks)} sections")
+        if not masks:
+            raise DeboilError("cannot index an empty collection")
         counts_per_section: list[dict[str, float]] = []
         lengths: list[int] = []
         document_frequency: Counter[str] = Counter()
