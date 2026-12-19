@@ -43,8 +43,8 @@ exactly one file name ("the NDA between DoiT and ICN" and
 `DoiT-ICN-NonDisclosure-Agreement.txt`) points to that document. On ContractNLI,
 where many NDAs never name their parties in the text, this took the right
 document at rank 1 to 91.4% and top-8 recall to 60.3%. It never fired on CUAD or
-MAUD, whose company names are in the text. Turn it off with
-`match_document_names=False`.
+MAUD, whose company names are in the text. It reads file names as text, so turn
+it off with `match_document_names=False` when names are hashes, numbers or misleading.
 
 Status: early development. Documentation: <https://alexpeirongli.github.io/deboil/>
 

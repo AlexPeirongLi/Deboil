@@ -22,7 +22,10 @@ Document names count as well, but only as a fallback: a question word that occur
 in no section and in exactly one document name ("the NDA between DoiT and ICN"
 for ``DoiT-ICN-NonDisclosure-Agreement.txt``) adds 1 to that document's relative
 score, as much as the best text match. Words found in the text never use the
-names, so collections whose names repeat words of the text are unaffected. In collections of
+names, so collections whose names repeat words of the text are unaffected.
+This treats document names as text: opaque names (hashes, numbers) gain nothing,
+and misleading names can pull the wrong document up. Pass
+``match_document_names=False`` when names are not meaningful. In collections of
 near-identical documents this is what finds the right document: the few words that
 tell documents apart (names, places, products) are rare per document but spread
 over many sections.
@@ -159,7 +162,8 @@ class SoftBM25:
         """Mask and index the sections. Returns itself so calls can be chained.
 
         ``documents`` names the document each section comes from. With it, search
-        also scores whole documents (see the module notes).
+        also scores whole documents and, unless ``match_document_names`` is off,
+        reads the names themselves as a fallback (see the module notes).
         """
         if ids is not None and len(ids) != len(sections):
             raise DeboilError(f"{len(ids)} ids for {len(sections)} sections")
