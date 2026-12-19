@@ -36,6 +36,12 @@ Golden numbers that the real code must reproduce with default settings:
 2. Week 2: score/bm25 with the reference test against bm25s (Lucene form), eval harness, STARD and LegalBench-RAG-mini loaders, first results for the 3 Jan go/no-go gate.
 3. Later weeks: CLI, reports, adapters, docs, as in the design.
 
+## Commands
+- Install: `pip install -e ".[dev]"`
+- Tests: `pytest` (the 10,000-section speed gate is marked `speed`; CI runs it without coverage)
+- Coverage: `pytest -m "not speed" --cov`
+- Lint and types: `ruff check . && ruff format --check . && mypy`
+
 ## How to work
 - Small commits, each with tests. Run the full test suite before every commit.
 - Python 3.11+, ruff, mypy --strict on the core package.

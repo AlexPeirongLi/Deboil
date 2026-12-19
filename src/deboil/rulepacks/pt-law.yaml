@@ -1,0 +1,32 @@
+name: pt-law
+version: 1
+languages:
+- pt
+description: Portuguese legal references (Diário da República style)
+protect:
+- name: diploma
+  pattern: (?i)(?:Decreto-Lei|Lei|Portaria|Despacho)\s+n\.?\s?º\s?\d+(?:-[A-Z])?/\d{2,4}
+  examples:
+  - Decreto-Lei n.º 273/2003
+  - Lei n.º 7/2009
+  - Portaria n.º 101/96
+- name: article_ref
+  pattern: (?i)\bart(?:igo|\.)\s?\d+\.?\s?º(?:-[A-Z])?
+  examples:
+  - artigo 12.º
+  - art. 5.º-A
+split:
+- name: artigo
+  pattern: (?m)^\s*Artigo\s+\d+\.?\s?º
+tests:
+  should_match:
+  - nos termos do artigo 12.º do Decreto-Lei n.º 273/2003
+  should_not_match:
+  - constitui contraordenação grave
+atomic:
+- name: amount_eur
+  pattern: \d+(?:[ .]\d{3})*(?:,\d{2})?\s?(?:€|euros)
+  examples:
+  - 2000 euros
+  - 20 000 €
+  - 1.500,00 €

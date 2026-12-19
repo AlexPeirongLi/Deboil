@@ -1,0 +1,49 @@
+"""deboil: dampen repeated boilerplate wording for search and clustering."""
+
+from importlib.metadata import PackageNotFoundError, version
+
+from deboil.config import Config
+from deboil.errors import (
+    DeboilError,
+    ModelVersionError,
+    NotFittedError,
+    RulePackError,
+    TooFewSectionsError,
+)
+from deboil.mask import Mask
+from deboil.model import Deboil, DeboilWarning
+from deboil.phrases import PhraseFamily, phrase_families
+from deboil.protect import RulePackWarning, builtin_pack_names, load_rulepacks
+from deboil.score import Hit, SoftBM25
+
+try:
+    __version__ = version("deboil")
+except PackageNotFoundError:  # pragma: no cover
+    __version__ = "0.0.0"
+
+
+def hard_text(model: Deboil, sections: list[str]) -> list[str]:
+    """Sections without boilerplate, for embeddings and clustering. Never for the LLM."""
+    return [mask.hard_text() for mask in model.transform(sections)]
+
+
+__all__ = [
+    "Config",
+    "Deboil",
+    "DeboilError",
+    "DeboilWarning",
+    "Hit",
+    "Mask",
+    "ModelVersionError",
+    "NotFittedError",
+    "PhraseFamily",
+    "RulePackError",
+    "RulePackWarning",
+    "SoftBM25",
+    "TooFewSectionsError",
+    "__version__",
+    "builtin_pack_names",
+    "hard_text",
+    "load_rulepacks",
+    "phrase_families",
+]

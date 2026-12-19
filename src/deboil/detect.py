@@ -1,0 +1,90 @@
+"""Boilerplate detector: character runs shared by many sections.
+
+1. Collect every n-character run of each section (n = 6 by default).
+2. Count the sections that contain each run, once per section.
+3. Pick a threshold: "auto" takes the most common count in the histogram of
+   counts, above a floor of max(3, 1% of sections). Runs that reach it are
+   boilerplate.
+4. Mark the characters that boilerplate runs cover.
+"""
+
+from __future__ import annotations
+
+import math
+from collections import Counter
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass
+
+from deboil.config import MinShare
+
+
+@dataclass(frozen=True)
+class Detection:
+    """What fit() learns: the threshold, why it was chosen, and the boilerplate runs."""
+
+    threshold: int
+    reason: str
+    boilerplate: tuple[str, ...]
+
+
+def character_ngrams(text: str, length: int) -> set[str]:
+    """Every distinct run of ``length`` characters in ``text``."""
+    return {text[index : index + length] for index in range(len(text) - length + 1)}
+
+
+def section_frequency(texts: Iterable[str], length: int) -> Counter[str]:
+    """For every run, the number of sections that contain it (once per section)."""
+    frequency: Counter[str] = Counter()
+    for text in texts:
+        frequency.update(character_ngrams(text, length))
+    return frequency
+
+
+def auto_floor(section_count: int) -> int:
+    """Smallest count the automatic threshold may choose: max(3, 1% of sections)."""
+    return max(3, math.ceil(section_count / 100))
+
+
+def choose_threshold(
+    frequency: Counter[str], section_count: int, min_share: MinShare
+) -> tuple[int, str]:
+    """Return the section count a run needs to be boilerplate, and the reason.
+
+    With "auto", the threshold is the most common count at or above the floor; ties
+    go to the smaller count. If no run reaches the floor, the threshold is one more
+    than the number of sections, so nothing is boilerplate.
+    """
+    if min_share != "auto":
+        count = max(1, math.ceil(min_share * section_count))
+        return count, f"min_share {min_share} of {section_count} sections"
+    floor = auto_floor(section_count)
+    histogram = Counter(value for value in frequency.values() if value >= floor)
+    if not histogram:
+        return section_count + 1, f"auto: no run is shared by {floor} or more sections"
+    count = min(histogram, key=lambda value: (-histogram[value], value))
+    return count, (
+        f"auto: {histogram[count]} runs are shared by exactly {count} sections, "
+        f"the most common count at or above the floor of {floor}"
+    )
+
+
+def detect(texts: Sequence[str], length: int, min_share: MinShare) -> Detection:
+    """Find the boilerplate runs of a collection of normalised, lowercased texts."""
+    frequency = section_frequency(texts, length)
+    threshold, reason = choose_threshold(frequency, len(texts), min_share)
+    boilerplate = tuple(sorted(run for run, count in frequency.items() if count >= threshold))
+    return Detection(threshold, reason, boilerplate)
+
+
+def covered_characters(
+    text: str, boilerplate: frozenset[str] | set[str], length: int
+) -> list[bool]:
+    """A flag per character: True if any boilerplate run covers it."""
+    covered = [False] * len(text)
+    reach = 0  # characters before this index are already handled
+    for index in range(len(text) - length + 1):
+        if text[index : index + length] in boilerplate:
+            for position in range(max(index, reach), index + length):
+                covered[position] = True
+            reach = index + length
+    return covered
