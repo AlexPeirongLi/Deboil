@@ -16,3 +16,5 @@ All notable changes are listed here. Versions follow [Semantic Versioning](https
   `allow`, `packs`.
 - LangChain and LlamaIndex adapters.
 - Optional Chinese word segmentation with rjieba (`chinese_tokens="words"`, `deboil[cjk]`).
+- `--count-by document` and `Deboil.fit(sections, documents)` to count shared wording
+  once per document instead of once per section.

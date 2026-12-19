@@ -47,6 +47,10 @@ SplitOption = Annotated[
     typer.Option(help="none, paragraph, heading, article or regex:PATTERN."),
 ]
 TextFieldOption = Annotated[str, typer.Option(help="Text field in .jsonl input.")]
+CountByOption = Annotated[
+    str,
+    typer.Option(help="section or document: count each repeated run once per section or per file."),
+]
 ColumnOption = Annotated[str, typer.Option(help="Text column in .csv input.")]
 
 
@@ -61,7 +65,10 @@ def _load(
     split: str,
     text_field: str,
     column: str,
+    count_by: str = "section",
 ) -> tuple[Deboil, list[Section]]:
+    if count_by not in ("section", "document"):
+        raise DeboilError(f"--count-by must be section or document, got {count_by!r}")
     if model_path is not None:
         model = Deboil.load(model_path)
     else:
@@ -74,7 +81,10 @@ def _load(
             f"results are unreliable below {MIN_SECTIONS_WARNING}"
         )
     if model_path is None:
-        model.fit([section.text for section in sections])
+        document_ids = (
+            [section.document_id for section in sections] if count_by == "document" else None
+        )
+        model.fit([section.text for section in sections], document_ids)
     return model, sections
 
 
@@ -101,6 +111,7 @@ def scan(
     split: SplitOption = "none",
     text_field: TextFieldOption = "text",
     column: ColumnOption = "text",
+    count_by: CountByOption = "section",
 ) -> None:
     """Report the boilerplate in a collection."""
     if output_format not in ("terminal", "json", "html"):
@@ -108,7 +119,7 @@ def scan(
     if output_format == "html" and out is None:
         raise typer.BadParameter("--format html needs --out FILE", param_hint="--out")
     try:
-        model, sections = _load(path, model_path, protect, split, text_field, column)
+        model, sections = _load(path, model_path, protect, split, text_field, column, count_by)
         texts = [section.text for section in sections]
         masks = model.transform(texts)
         report = build_scan_report(model, texts, [section.id for section in sections], masks)
@@ -190,10 +201,11 @@ def clean(
     split: SplitOption = "none",
     text_field: TextFieldOption = "text",
     column: ColumnOption = "text",
+    count_by: CountByOption = "section",
 ) -> None:
     """Write text without boilerplate, for clustering and embeddings (never for the LLM)."""
     try:
-        model, sections = _load(path, model_path, protect, split, text_field, column)
+        model, sections = _load(path, model_path, protect, split, text_field, column, count_by)
         masks = model.transform([section.text for section in sections])
     except DeboilError as error:
         raise _fail(error) from error
@@ -227,10 +239,11 @@ def fit(
     split: SplitOption = "none",
     text_field: TextFieldOption = "text",
     column: ColumnOption = "text",
+    count_by: CountByOption = "section",
 ) -> None:
     """Learn the boilerplate of a collection and save the model."""
     try:
-        model, sections = _load(path, None, protect, split, text_field, column)
+        model, sections = _load(path, None, protect, split, text_field, column, count_by)
         model.save(model_path)
     except DeboilError as error:
         raise _fail(error) from error
@@ -252,12 +265,13 @@ def search(
     split: SplitOption = "none",
     text_field: TextFieldOption = "text",
     column: ColumnOption = "text",
+    count_by: CountByOption = "section",
 ) -> None:
     """Search with soft BM25, optionally next to plain BM25."""
     if preview not in ("content", "original"):
         raise typer.BadParameter("use content or original", param_hint="--preview")
     try:
-        model, sections = _load(path, model_path, protect, split, text_field, column)
+        model, sections = _load(path, model_path, protect, split, text_field, column, count_by)
         texts = [section.text for section in sections]
         masks = model.transform(texts)
         soft = SoftBM25(model).index_masks(masks).search(query, k)

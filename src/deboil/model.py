@@ -71,10 +71,16 @@ class Deboil:
         """The boilerplate runs, sorted."""
         return self.detection.boilerplate
 
-    def fit(self, sections: Sequence[str]) -> Deboil:
-        """Learn the boilerplate runs from the whole collection."""
+    def fit(self, sections: Sequence[str], documents: Sequence[str] | None = None) -> Deboil:
+        """Learn the boilerplate runs from the whole collection.
+
+        ``documents`` optionally gives the document id of each section. Runs are
+        then counted once per document rather than once per section.
+        """
         if isinstance(sections, str):
             raise DeboilError("fit() takes a list of sections, not a single string")
+        if documents is not None and len(documents) != len(sections):
+            raise DeboilError(f"{len(documents)} document ids for {len(sections)} sections")
         if len(sections) < HARD_MINIMUM_SECTIONS:
             raise TooFewSectionsError(
                 f"{len(sections)} sections; at least {HARD_MINIMUM_SECTIONS} are needed"
@@ -87,7 +93,9 @@ class Deboil:
                 stacklevel=2,
             )
         texts = [normalise(section).lowered for section in sections]
-        self._set_detection(detect(texts, self.config.ngram_length, self.config.min_share))
+        self._set_detection(
+            detect(texts, self.config.ngram_length, self.config.min_share, documents)
+        )
         return self
 
     def transform(self, sections: Sequence[str]) -> list[Mask]:
@@ -108,8 +116,10 @@ class Deboil:
             for section in sections
         ]
 
-    def fit_transform(self, sections: Sequence[str]) -> list[Mask]:
-        return self.fit(sections).transform(sections)
+    def fit_transform(
+        self, sections: Sequence[str], documents: Sequence[str] | None = None
+    ) -> list[Mask]:
+        return self.fit(sections, documents).transform(sections)
 
     def scan(self, sections: Sequence[str], ids: Sequence[str] | None = None) -> ScanReport:
         """Build the scan report for a collection (usually the one given to fit())."""

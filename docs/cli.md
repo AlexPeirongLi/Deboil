@@ -25,6 +25,11 @@ files first, for example with docling, pymupdf or markitdown.
 `article` uses the `split` patterns of the loaded rule packs (第X条, Artigo X.º).
 `heading` splits at Markdown headings.
 
+`--count-by section | document` (default `section`): with `document`, a run of
+wording counts once per input document instead of once per section, so a phrase
+that one long document repeats in every article is not treated as boilerplate.
+The automatic threshold is then chosen from document counts.
+
 ## Scan options
 
 - `--format terminal | json | html` (`html` needs `--out`)

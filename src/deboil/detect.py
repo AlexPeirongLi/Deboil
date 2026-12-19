@@ -40,13 +40,24 @@ def section_frequency(texts: Iterable[str], length: int) -> Counter[str]:
     return frequency
 
 
+def document_frequency(texts: Sequence[str], documents: Sequence[str], length: int) -> Counter[str]:
+    """For every run, the number of documents that contain it (once per document)."""
+    runs_by_document: dict[str, set[str]] = {}
+    for text, document in zip(texts, documents, strict=True):
+        runs_by_document.setdefault(document, set()).update(character_ngrams(text, length))
+    frequency: Counter[str] = Counter()
+    for runs in runs_by_document.values():
+        frequency.update(runs)
+    return frequency
+
+
 def auto_floor(section_count: int) -> int:
     """Smallest count the automatic threshold may choose: max(3, 1% of sections)."""
     return max(3, math.ceil(section_count / 100))
 
 
 def choose_threshold(
-    frequency: Counter[str], section_count: int, min_share: MinShare
+    frequency: Counter[str], section_count: int, min_share: MinShare, unit: str = "sections"
 ) -> tuple[int, str]:
     """Return the section count a run needs to be boilerplate, and the reason.
 
@@ -56,22 +67,37 @@ def choose_threshold(
     """
     if min_share != "auto":
         count = max(1, math.ceil(min_share * section_count))
-        return count, f"min_share {min_share} of {section_count} sections"
+        return count, f"min_share {min_share} of {section_count} {unit}"
     floor = auto_floor(section_count)
     histogram = Counter(value for value in frequency.values() if value >= floor)
     if not histogram:
-        return section_count + 1, f"auto: no run is shared by {floor} or more sections"
+        return section_count + 1, f"auto: no run is shared by {floor} or more {unit}"
     count = min(histogram, key=lambda value: (-histogram[value], value))
     return count, (
-        f"auto: {histogram[count]} runs are shared by exactly {count} sections, "
+        f"auto: {histogram[count]} runs are shared by exactly {count} {unit}, "
         f"the most common count at or above the floor of {floor}"
     )
 
 
-def detect(texts: Sequence[str], length: int, min_share: MinShare) -> Detection:
-    """Find the boilerplate runs of a collection of normalised, lowercased texts."""
-    frequency = section_frequency(texts, length)
-    threshold, reason = choose_threshold(frequency, len(texts), min_share)
+def detect(
+    texts: Sequence[str],
+    length: int,
+    min_share: MinShare,
+    documents: Sequence[str] | None = None,
+) -> Detection:
+    """Find the boilerplate runs of a collection of normalised, lowercased texts.
+
+    With ``documents`` (one document id per text), a run counts once per document
+    instead of once per section, so wording repeated inside one long document does
+    not count as boilerplate.
+    """
+    if documents is None:
+        frequency = section_frequency(texts, length)
+        threshold, reason = choose_threshold(frequency, len(texts), min_share)
+    else:
+        frequency = document_frequency(texts, documents, length)
+        count = len(set(documents))
+        threshold, reason = choose_threshold(frequency, count, min_share, "documents")
     boilerplate = tuple(sorted(run for run, count in frequency.items() if count >= threshold))
     return Detection(threshold, reason, boilerplate)
 

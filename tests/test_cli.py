@@ -141,3 +141,10 @@ def test_scan_html(portuguese, tmp_path):
     assert result.exit_code == 0, result.output
     assert out.read_text(encoding="utf-8").startswith("<!DOCTYPE html>")
     assert run("scan", portuguese, "--format", "html").exit_code == 2
+
+
+def test_count_by_document(portuguese):
+    result = run("scan", portuguese, "--count-by", "document", "--format", "json")
+    assert result.exit_code == 0, result.output
+    assert "documents" in json.loads(result.stdout)["threshold_reason"]
+    assert run("scan", portuguese, "--count-by", "page").exit_code == 1

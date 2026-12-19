@@ -82,7 +82,7 @@ def test_split_article_uses_rule_packs():
     sections = split_documents([document], "article", load_rulepacks(["pt-law"]))
     assert [section.id for section in sections] == ["lei#1", "lei#2"]
     single = split_documents([Section("s", "no headings")], "article", load_rulepacks(["pt-law"]))
-    assert single == [Section("s", "no headings")]
+    assert single == [Section("s", "no headings", "s")]
 
 
 @pytest.mark.parametrize(

@@ -6,6 +6,7 @@ from deboil.detect import (
     choose_threshold,
     covered_characters,
     detect,
+    document_frequency,
     section_frequency,
 )
 
@@ -19,6 +20,22 @@ def test_each_run_counts_once_per_section():
     frequency = section_frequency(["abab", "ab"], 2)
     assert frequency["ab"] == 2
     assert frequency["ba"] == 1
+
+
+def test_each_run_counts_once_per_document():
+    frequency = document_frequency(["ab", "ab", "ba"], ["one", "one", "two"], 2)
+    assert frequency["ab"] == 1
+    assert frequency["ba"] == 1
+
+
+def test_detect_by_document_ignores_repeats_inside_one_document():
+    texts = ["shared tail one", "shared tail two", "shared tail six", "other"]
+    by_section = detect(texts, 6, 0.5)
+    by_document = detect(texts, 6, 1.0, ["a", "a", "a", "b"])
+    assert by_section.boilerplate
+    assert by_document.threshold == 2
+    assert "of 2 documents" in by_document.reason
+    assert by_document.boilerplate == ()
 
 
 def test_auto_floor_is_three_or_one_percent():
