@@ -5,6 +5,12 @@ All notable changes are listed here. Versions follow [Semantic Versioning](https
 
 ## Unreleased
 
+### Changed
+
+- Soft BM25 counts every token towards section length by default (`length="plain"`).
+  Content-only length is still available as `length="content"`, also on both
+  retriever adapters.
+
 ### Added
 
 - Boilerplate detection with character 6-grams and an automatic threshold.

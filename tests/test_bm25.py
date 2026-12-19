@@ -47,14 +47,16 @@ def test_plain_mode_matches_bm25s(portuguese_model):
         numpy.testing.assert_allclose(engine.get_scores(query), expected, rtol=1e-5)
 
 
-def test_soft_mode_turns_boilerplate_down_and_shortens_length():
+def test_soft_mode_turns_boilerplate_down_and_content_length_shortens():
     sections = ["shared tail " + word for word in ["alpha", "beta", "gamma", "delta"]]
     sections += ["unique text one", "unique text two"]
     model = Deboil(min_share=0.5).fit(sections)
     soft = SoftBM25(model).index(sections)
+    content = SoftBM25(model, length="content").index(sections)
     plain = SoftBM25(model, weight=1.0, length="plain").index(sections)
     assert soft.get_scores("shared")[0] < plain.get_scores("shared")[0]
-    assert soft.get_scores("alpha")[0] > plain.get_scores("alpha")[0]
+    assert soft.get_scores("alpha")[0] == pytest.approx(plain.get_scores("alpha")[0])
+    assert content.get_scores("alpha")[0] > plain.get_scores("alpha")[0]
 
 
 def test_idf_comes_from_full_text():

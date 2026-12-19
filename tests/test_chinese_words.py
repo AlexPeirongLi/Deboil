@@ -22,9 +22,9 @@ def test_long_chinese_words_follow_the_cover_threshold():
     assert term_flags(terms, [True] * 7, 0.8) == [True, True, True]
 
 
-def test_words_mode_keeps_the_soft_gain_on_the_chinese_toy_set():
+def test_words_mode_keeps_the_content_length_gain_on_the_chinese_toy_set():
     model = Deboil(chinese_tokens="words").fit(toy_chinese.sections)
-    engine = SoftBM25(model).index(toy_chinese.sections)
+    engine = SoftBM25(model, length="content").index(toy_chinese.sections)
     ranks = []
     for query, target in zip(toy_chinese.queries, toy_chinese.targets, strict=True):
         positions = [hit.position for hit in engine.search(query, k=40)]

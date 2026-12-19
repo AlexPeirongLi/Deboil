@@ -31,7 +31,7 @@ def make_nodes():
 
 
 def test_retriever_finds_the_right_penalty():
-    retriever = DeboilRetriever(make_nodes(), similarity_top_k=2)
+    retriever = DeboilRetriever(make_nodes(), similarity_top_k=2, length="content")
     for target, query in enumerate(toy_chinese.queries):
         results = retriever.retrieve(query)
         assert len(results) == 2
@@ -40,7 +40,9 @@ def test_retriever_finds_the_right_penalty():
 
 
 def test_retriever_accepts_a_fitted_model(chinese_model):
-    retriever = DeboilRetriever(make_nodes(), model=chinese_model, similarity_top_k=1)
+    retriever = DeboilRetriever(
+        make_nodes(), model=chinese_model, similarity_top_k=1, length="content"
+    )
     assert retriever.retrieve(toy_chinese.queries[3])[0].node.node_id == "node-3"
 
 

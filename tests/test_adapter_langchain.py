@@ -37,7 +37,7 @@ def documents():
 
 
 def test_retriever_finds_the_right_penalty(documents):
-    retriever = DeboilRetriever.from_documents(documents, k=3)
+    retriever = DeboilRetriever.from_documents(documents, k=3, length="content")
     for target, query in enumerate(toy_chinese.queries):
         found = retriever.invoke(query)
         assert len(found) == 3
@@ -46,7 +46,7 @@ def test_retriever_finds_the_right_penalty(documents):
 
 
 def test_retriever_reuses_a_fitted_model(documents, chinese_model):
-    retriever = DeboilRetriever(documents=documents, model=chinese_model, k=1)
+    retriever = DeboilRetriever(documents=documents, model=chinese_model, k=1, length="content")
     assert retriever.model is chinese_model
     assert retriever.invoke(toy_chinese.queries[0])[0].metadata["position"] == 0
 
@@ -70,5 +70,5 @@ def test_transformer_adds_metadata_and_keeps_content(documents, chinese_model):
 
 
 def test_default_model_is_fitted_on_the_documents(documents):
-    retriever = DeboilRetriever(documents=documents, model=Deboil())
+    retriever = DeboilRetriever(documents=documents, model=Deboil(), length="content")
     assert retriever.model.threshold == 8

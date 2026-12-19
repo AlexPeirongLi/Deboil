@@ -1,7 +1,8 @@
-"""Soft BM25: boilerplate tokens count less, and do not count towards length.
+"""Soft BM25: boilerplate tokens count less.
 
 - Term count = normal occurrences + weight x boilerplate occurrences.
-- Section length = non-boilerplate tokens only (``length="content"``).
+- Section length = all tokens (``length="plain"``, the default), or non-boilerplate
+  tokens only (``length="content"``).
 - IDF from the full text.
 - Lucene form without the (k1 + 1) factor, so scores match bm25s and Elasticsearch.
 
@@ -55,7 +56,7 @@ class SoftBM25:
         weight: float = 0.2,
         k1: float = 1.5,
         b: float = 0.75,
-        length: LengthMode = "content",
+        length: LengthMode = "plain",
     ) -> None:
         if not 0 <= weight <= 1:
             raise DeboilError(f"weight must be in [0, 1], got {weight!r}")
