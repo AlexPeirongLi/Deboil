@@ -13,10 +13,11 @@ def write_pack(tmp_path, body, name="custom.yaml"):
 
 
 def test_builtin_packs_include_generic():
-    assert {"generic", "zh-standards", "pt-law"} <= set(builtin_pack_names())
+    expected = {"generic", "zh-standards", "zh-law", "pt-law", "eu-law", "en-contracts", "finance"}
+    assert expected <= set(builtin_pack_names())
 
 
-@pytest.mark.parametrize("name", ["generic", "zh-standards", "pt-law"])
+@pytest.mark.parametrize("name", builtin_pack_names())
 def test_every_builtin_pack_loads_without_warnings(name):
     pack = load_rulepack(name)
     assert pack.name == name

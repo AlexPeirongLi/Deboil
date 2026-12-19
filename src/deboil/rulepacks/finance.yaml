@@ -1,0 +1,34 @@
+name: finance
+version: 1
+languages: [en]
+description: Financial reports - accounting standards, filing items, periods and amounts
+protect:
+  - name: accounting_standard
+    pattern: '\b(?:IFRS|IAS|ASC|ASU|SFAS)\s?\d{1,4}(?:-\d{1,4})*\b'
+    examples: ["IFRS 9", "IAS 39", "ASC 842", "ASU 2016-13"]
+  - name: filing_item
+    pattern: '\b(?:Form\s+(?:10-K|10-Q|8-K|20-F|S-1)|Item\s+\d+[A-Z]?)\b'
+    examples: ["Form 10-K", "Item 7A", "Item 1"]
+  - name: note_reference
+    pattern: '\bNote\s+\d+\b'
+    examples: ["Note 12"]
+atomic:
+  - name: scaled_amount
+    pattern: '[$€£]\s?\d+(?:[.,]\d+)*\s?(?:thousand|million|billion|bn|m)\b'
+    examples: ["$1.2 billion", "€350 million", "$4m"]
+  - name: bracketed_amount
+    pattern: '\(\s?\d{1,3}(?:,\d{3})+(?:\.\d+)?\s?\)'
+    examples: ["(1,234)", "(12,500.50)"]
+  - name: period
+    pattern: '\b(?:Q[1-4]\s?(?:FY)?\s?\d{2,4}|(?:fiscal|FY)\s?\d{2,4})\b'
+    examples: ["Q3 2026", "fiscal 2026", "FY26", "Q4 FY2025"]
+split:
+  - name: item
+    pattern: '(?m)^\s*Item\s+\d+[A-Z]?\.'
+tests:
+  should_match:
+    - "as described in Note 12 and under IFRS 9"
+    - "revenue of $1.2 billion in Q3 2026"
+  should_not_match:
+    - "$1.2 billion"
+    - "(1,234)"

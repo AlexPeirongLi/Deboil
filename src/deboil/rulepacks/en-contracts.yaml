@@ -1,0 +1,34 @@
+name: en-contracts
+version: 1
+languages: [en]
+description: English-language contracts - clause, section, schedule and exhibit references
+protect:
+  - name: section_reference
+    pattern: '\b(?:Section|Clause|Paragraph|Article)\s+\d+(?:\.\d+)*(?:\([a-z0-9]+\))*'
+    examples: ["Section 12.3", "Clause 4(b)", "Paragraph 2.1(a)(ii)", "Article 7"]
+  - name: attachment_reference
+    pattern: '\b(?:Schedule|Exhibit|Annex|Appendix|Attachment)\s+(?:\d+|[A-Z])\b'
+    examples: ["Schedule 2", "Exhibit A", "Annex 1"]
+atomic:
+  - name: written_number_period
+    pattern: '(?i)\b(?:(?:one|two|three|four|five|six|seven|eight|nine)\s+hundred(?:\s+and)?\s+)?(?:(?:twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)(?:-(?:one|two|three|four|five|six|seven|eight|nine))?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|hundred)\s+\(\d+\)\s+(?:business\s+|calendar\s+)?(?:days?|weeks?|months?|years?)'
+    examples:
+      - "thirty (30) days"
+      - "ninety (90) calendar days"
+      - "Twenty-One (21) business days"
+      - "one hundred and twenty (120) days"
+  - name: month_day_year
+    pattern: '\b(?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{1,2},\s+\d{4}'
+    examples: ["January 1, 2027"]
+split:
+  - name: numbered_heading
+    pattern: '(?m)^\s*\d+(?:\.\d+)*\.?\s+[A-Z][A-Za-z ]{2,60}\.?\s*$'
+  - name: article_heading
+    pattern: '(?m)^\s*ARTICLE\s+(?:[IVXLC]+|\d+)\b'
+tests:
+  should_match:
+    - "subject to Section 12.3 and Schedule 2"
+    - "within thirty (30) days after notice"
+  should_not_match:
+    - "$1,000,000"
+    - "within thirty days"

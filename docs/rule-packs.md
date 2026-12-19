@@ -46,7 +46,11 @@ they load. For example, the ordinal sign in "n.º" becomes "o".
 | --- | --- |
 | `generic` (default) | § references and ISO/IEC/EN/IEEE/ASTM/DIN/BS codes; dates, percentages and currency amounts as atomic |
 | `zh-standards` | GB, GB/T, JGJ, SL, DL/T, NB/T codes; 第X条 clause numbers; 表/图 references |
+| `zh-law` | 《law titles》; 第X条第X款第X项 references; 〔2020〕45号 document numbers; dates and durations as atomic |
 | `pt-law` | Decreto-Lei, Lei, Portaria, Despacho numbers; artigo references; euro amounts |
+| `eu-law` | Regulation (EU) 2016/679 and similar acts; Article 5(1)(a); OJ and CELEX references; dates and euro amounts |
+| `en-contracts` | Section 12.3, Clause 4(b), Schedule 2, Exhibit A; "thirty (30) days" periods and dates |
+| `finance` | IFRS, IAS, ASC, ASU standards; Form 10-K, Item 7A, Note 12; scaled and bracketed amounts, fiscal periods |
 
 Load order: `generic`, then built-in packs, then your files.
 
