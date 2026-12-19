@@ -3,6 +3,17 @@
 deboil helps when many sections of one collection share long stretches of
 identical wording. It is the wrong tool when:
 
+- **The collection has no copied template.** Most legislation repeats common
+  phrases in a smooth spread rather than one copied block. deboil detects this
+  and changes nothing; forcing `--templates` on statutes and case law made
+  search worse in every test.
+- **Answers span several documents.** Document scores push the best-matching
+  document's sections up. When an answer needs sections from several documents
+  (articles from several laws), leave `documents=` out and don't use
+  `--templates`: on STARD this cut recall@100 from 0.651 to 0.587.
+- **Document names are hashes, numbers or misleading.** With document scores,
+  names are read as a fallback; pass `match_document_names=False`.
+
 - **Sections don't repeat each other.** News, essays, scientific abstracts and
   chat logs have little shared wording; deboil will find little and change
   little. Run `deboil scan` first: a mean share near 0% means you don't need it.

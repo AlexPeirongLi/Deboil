@@ -75,7 +75,12 @@ class DeboilRetriever(BaseRetriever):
 
 
 class DeboilEmbeddings(Embeddings):
-    """Wraps any LangChain embeddings: documents as hard text, queries unchanged."""
+    """Wraps any LangChain embeddings: documents as hard text, queries unchanged.
+
+    Experimental. For search, embed the original text and let deboil change only
+    the BM25 side: with ``for_templates()`` hard-text embeddings lost 40% of
+    recall@8 on LegalBench-RAG-mini. Hard text suits clustering better.
+    """
 
     def __init__(self, inner: Embeddings, model: Deboil) -> None:
         self.inner = inner

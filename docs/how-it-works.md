@@ -62,3 +62,21 @@ are exactly those of plain Lucene BM25 (tested against bm25s).
 
 The question is never masked: if someone asks about the boilerplate itself
 ("what is the fine?"), those words still score, just less.
+
+## 6. Score whole documents (optional)
+
+Pass the source document of each section (`documents=` in Python; the input
+file in the CLI with `--templates`) and whole documents are scored too, with
+the same formula and IDF counted over documents. A section's final score is
+
+    section score / best section score + 2 × document score / best document score
+
+The words that tell look-alike documents apart (names, addresses, products) are
+spread over many sections, so a single section rarely has enough of them; the
+document does. `section_weight=1.0` turns the template down only for the
+document scores, so passages inside the chosen document are ranked on their
+full wording.
+
+As a fallback, a question word that occurs in no section but in exactly one
+document name ("DoiT" and `DoiT-ICN-NonDisclosure-Agreement.txt`) points to that
+document. Words found in the text never use the names.

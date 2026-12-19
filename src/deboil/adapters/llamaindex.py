@@ -69,7 +69,12 @@ class DeboilRetriever(BaseRetriever):
 
 
 class DeboilEmbedding(BaseEmbedding):
-    """Wraps any LlamaIndex embedding: documents as hard text, queries unchanged."""
+    """Wraps any LlamaIndex embedding: documents as hard text, queries unchanged.
+
+    Experimental. For search, embed the original text and let deboil change only
+    the BM25 side: with ``for_templates()`` hard-text embeddings lost 40% of
+    recall@8 on LegalBench-RAG-mini. Hard text suits clustering better.
+    """
 
     model_config = ConfigDict(arbitrary_types_allowed=True)
 
