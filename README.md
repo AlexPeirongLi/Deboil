@@ -15,6 +15,14 @@ works like plain BM25. On public legal benchmarks without copied templates
 (STARD, LegalBench-RAG, JurisTCU) it gave no consistent gain, and forcing it on
 there made search worse.
 
+When you know your documents share a template (NDAs from one model agreement,
+leases, standard forms), use `Deboil.for_templates()` or `--templates`. It always
+treats the most common repeat as boilerplate, which helps pick the **right
+document** among many that look alike: on 95 ContractNLI NDAs the right document
+came first for 64.6% of questions, against 32.0% with plain BM25. It does not help
+find the right passage inside a document, and on collections without a shared
+template it can make search worse.
+
 Status: early development. Documentation: <https://alexpeirongli.github.io/deboil/>
 
 ## Install
@@ -29,6 +37,7 @@ pip install -e ".[dev]"   # from a clone, until the first release
 from deboil import Deboil, SoftBM25
 
 model = Deboil().fit(sections)                 # learn the boilerplate once
+# model = Deboil.for_templates().fit(sections) # documents built from one template
 hits = SoftBM25(model).index(sections).search("question", k=8)
 masks = model.transform(sections)              # one Mask per section
 clean = [mask.hard_text() for mask in masks]   # for clustering and embeddings only

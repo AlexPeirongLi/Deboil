@@ -184,3 +184,15 @@ def test_reusing_a_model_on_new_data_warns(portuguese, tmp_path):
     result = run("scan", chinese, "--model", model)
     assert result.exit_code == 0, result.output
     assert "40 new sections since fit() on 40" in result.output
+
+
+def test_templates_flag_skips_the_template_check(tmp_path):
+    path = tmp_path / "plain.jsonl"
+    generator = random.Random(0)
+    vocabulary = [f"w{index:02d}x" for index in range(60)]
+    weights = [1 / (index + 1) for index in range(60)]
+    rows = [{"text": " ".join(generator.choices(vocabulary, weights, k=12))} for _ in range(60)]
+    path.write_text("\n".join(json.dumps(row) for row in rows), encoding="utf-8")
+    result = run("scan", path, "--format", "json", "--templates")
+    assert result.exit_code == 0, result.output
+    assert json.loads(result.stdout)["mean_share"] > 0

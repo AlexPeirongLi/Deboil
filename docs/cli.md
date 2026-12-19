@@ -30,6 +30,10 @@ wording counts once per input document instead of once per section, so a phrase
 that one long document repeats in every article is not treated as boilerplate.
 The automatic threshold is then chosen from document counts.
 
+`--templates`: the documents share a template (NDAs, leases, forms), so the most
+common repeat is always treated as boilerplate. This helps pick the right
+document among look-alikes; it does not help find the passage.
+
 `--min-prominence VALUE | off` (default `2`): with automatic detection, how
 sharply the copied template must stand out in the histogram; below that,
 nothing is hidden. `--max-flagged-share SHARE | off` (default `off`): raise the

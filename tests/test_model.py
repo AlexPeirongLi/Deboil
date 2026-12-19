@@ -239,3 +239,10 @@ def test_invalid_min_prominence(value):
 def test_invalid_max_flagged_share(value):
     with pytest.raises(DeboilError, match="max_flagged_share"):
         Deboil(max_flagged_share=value)
+
+
+def test_template_preset_turns_off_the_checks():
+    model = Deboil.for_templates(protect=["pt-law"])
+    assert (model.config.min_prominence, model.config.max_flagged_share) == (None, None)
+    assert model.config.protect == ["pt-law"]
+    assert Deboil.for_templates().fit(ordinary_wording()).boilerplate

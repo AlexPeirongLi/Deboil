@@ -4,6 +4,8 @@ Only names in `deboil.__all__` are public. Versions 0.x may change the API, with
 a note in the changelog.
 
 ::: deboil.Deboil
+    options:
+      members: [for_templates, fit, transform, fit_transform, scan, save, load]
 
 ::: deboil.Config
 
