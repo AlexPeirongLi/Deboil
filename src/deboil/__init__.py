@@ -16,6 +16,8 @@ from deboil.phrases import PhraseFamily, phrase_families
 from deboil.protect import RulePackWarning, builtin_pack_names, load_rulepacks
 from deboil.report import ScanReport
 from deboil.score import Hit, SoftBM25
+from deboil.score.fusion import reciprocal_rank_fusion
+from deboil.similarity import ConfusablePair, confusable_pairs, similarity_matrix
 
 try:
     __version__ = version("deboil")
@@ -30,6 +32,7 @@ def hard_text(model: Deboil, sections: list[str]) -> list[str]:
 
 __all__ = [
     "Config",
+    "ConfusablePair",
     "Deboil",
     "DeboilError",
     "DeboilWarning",
@@ -45,7 +48,10 @@ __all__ = [
     "TooFewSectionsError",
     "__version__",
     "builtin_pack_names",
+    "confusable_pairs",
     "hard_text",
     "load_rulepacks",
     "phrase_families",
+    "reciprocal_rank_fusion",
+    "similarity_matrix",
 ]

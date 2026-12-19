@@ -9,8 +9,10 @@ from typing import Any
 from deboil.mask import Mask
 from deboil.model import Deboil
 from deboil.phrases import PhraseFamily, phrase_families
+from deboil.similarity import ConfusablePair, confusable_pairs
 
 RELIABLE_SECTION_COUNT = 200
+CONFUSABLE_PAIRS_LIMIT = 2000
 
 
 @dataclass(frozen=True)
@@ -30,7 +32,9 @@ class ScanReport:
     mean_share: float
     affected_sections: int
     families: tuple[PhraseFamily, ...]
+    confusable_pairs: tuple[ConfusablePair, ...]
     sections: tuple[SectionSummary, ...]
+    section_ids: tuple[str, ...]
     warnings: tuple[str, ...]
 
     def to_dict(self, *, redact: bool = False) -> dict[str, Any]:
@@ -62,6 +66,11 @@ def build_scan_report(
     )
     shares = [mask.boilerplate_share for mask in masks]
     families = phrase_families(model, sections)
+    pairs = (
+        confusable_pairs(model, sections, masks=masks)
+        if len(sections) <= CONFUSABLE_PAIRS_LIMIT
+        else []
+    )
     return ScanReport(
         section_count=len(sections),
         threshold=model.threshold,
@@ -70,7 +79,9 @@ def build_scan_report(
         mean_share=sum(shares) / len(shares) if shares else 0.0,
         affected_sections=sum(share > 0 for share in shares),
         families=tuple(families),
+        confusable_pairs=tuple(pairs),
         sections=tuple(summaries),
+        section_ids=tuple(ids),
         warnings=tuple(_warnings(model, len(sections), shares)),
     )
 
