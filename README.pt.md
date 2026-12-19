@@ -1,32 +1,37 @@
 # deboil
 
-Leis, contratos, normas e regulamentos repetem as mesmas frases em centenas de
-secções: regimes contraordenacionais, cláusulas de lei aplicável, "salvo
-disposição em contrário". A pesquisa por palavras-chave e o agrupamento tratam
-essas frases partilhadas como sinal, por isso secções sem relação parecem
-semelhantes e as cláusulas longas recebem pontuações BM25 demasiado baixas.
+Coleções feitas a partir de um modelo copiado (contratos de uma minuta-tipo,
+arrendamentos, regulamentos, formulários) fazem a pesquisa por palavras-chave e o
+agrupamento tratar a redação do modelo como sinal: secções sem relação parecem
+semelhantes e o documento certo perde-se entre dezenas de documentos parecidos. O
+deboil encontra a redação copiada e reduz o seu peso no BM25, ou remove-a para
+agrupamento e embeddings. O LLM recebe sempre o texto original; o deboil só altera
+a pontuação e o agrupamento.
 
-O deboil encontra a redação que se repete numa coleção e:
+O deboil destina-se a coleções muito padronizadas. Primeiro verifica se a coleção
+contém de facto um modelo copiado; se não contiver (a maior parte da legislação,
+por exemplo, repete frases comuns de forma gradual), não altera nada e a pesquisa
+funciona como BM25 simples. Em referências públicas sem modelo partilhado (STARD,
+LegalBench-RAG, JurisTCU) não deu ganho consistente, e forçá-lo piorou a pesquisa.
 
-- **reduz o seu peso na pesquisa** (modo soft): as palavras repetidas contam 0,2
-  e o comprimento da secção conta apenas as palavras que não se repetem;
-- **remove-a para agrupamento e embeddings** (modo hard), para que as secções se
-  agrupem por tema e não por modelo de texto.
-
-O LLM recebe sempre o texto original. O deboil só altera a pontuação e o
-agrupamento.
+Quando sabe que os documentos partilham um modelo, use `Deboil.for_templates()` ou
+`--templates` e indique de que documento vem cada secção. Em 95 acordos de
+confidencialidade do ContractNLI, o documento certo ficou em primeiro lugar em
+76,2% das perguntas só com o texto (32,0% com BM25 simples), e a cobertura de
+caracteres dos 8 primeiros resultados passou de 8,8% para 50,3%.
 
 ```python
 from deboil import Deboil, SoftBM25
 
-model = Deboil().fit(sections)
-hits = SoftBM25(model).index(sections).search("qual a coima se o empreiteiro não verificar os andaimes", k=8)
+model = Deboil.for_templates().fit(sections)
+engine = SoftBM25(model, section_weight=1.0).index(sections, documents=file_names)
+hits = engine.search("qual o prazo de aviso prévio no contrato da Acme", k=8)
 ```
 
 ```bash
 pip install deboil
-deboil scan secoes.jsonl --format html --out relatorio.html
-deboil search secoes.jsonl "a sua pergunta" --compare
+deboil scan contratos/ --format html --out relatorio.html
+deboil search contratos/ "a sua pergunta" --templates --compare
 ```
 
 O pacote de regras `pt-law` protege referências como "Decreto-Lei n.º 273/2003"
