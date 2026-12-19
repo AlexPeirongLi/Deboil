@@ -8,9 +8,11 @@ on:
 permissions:
   contents: read
 
+# One group per commit. Duplicate runs for the same commit wait instead of
+# cancelling each other, so a pull request never shows a cancelled run as failed.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.event.pull_request.head.sha || github.sha }}
+  cancel-in-progress: false
 
 jobs:
   lint:

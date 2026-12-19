@@ -218,7 +218,7 @@ Two stages: build phrases with the 80% word rule, then join two phrases from the
 - Unit tests, property tests (hypothesis), golden tests on the toy sets, rule-pack tests, adapter tests, a 50-question benchmark smoke test, and a speed gate (10,000 sections under 10 s).
 - Reference test: deboil with weight 1 and plain length must equal bm25s (Lucene form).
 - GitHub Actions: Python 3.11–3.14 on Linux, macOS and Windows; ruff; mypy strict; 90% core coverage.
-- Release: a git tag builds the package and uploads it with PyPI Trusted Publishing (no token); TestPyPI first.
+- Release: a git tag builds the package and uploads it with PyPI Trusted Publishing (no token), after the built wheel is installed and run once in CI. No TestPyPI step.
 
 ### Repo and packaging
 
@@ -295,7 +295,7 @@ Sixteen design decisions are made; nine questions stay open, each with a propose
 | --- | --- |
 | Chinese tokens: single characters or rjieba words? | Decided: character bigrams. rjieba words (`chinese_tokens="words"`) did worse on STARD |
 | Final boilerplate weight | Keep 0.2 unless better on both STARD and JurisTCU |
-| Count per section or per document? | Per section by default; `--count-by document` (`fit(sections, documents)`) is built; compare both on LegalBench-RAG before changing the default |
+| Count per section or per document? | Decided: per section by default; per document is an option (`--count-by document`, `fit(sections, documents)`). On LegalBench-RAG-mini (rcts, 72 documents) per-document counting with auto dropped the threshold to the floor of 3 and flagged 80% of tokens; weight-only recall@8 +12.9% (p = 0.14) against +11% per section, right document at rank 1 0.81 against 0.87 per section; fixed min_share 0.1 to 0.5 was flat to clearly worse |
 | MultiEURLEX licence | Check; if unclear, use EUR-Lex data with the source named |
 | Add sections without refitting | 0.1: saved model + warning above 20% new data (built: the model file keeps a 4-byte hash per fitted section; `transform()` warns once when unseen sections pass 20% of the fitted count); `partial_fit` in 0.5 |
 | numba or Rust speed-up | Not before users report more than 1 million sections |
