@@ -30,12 +30,15 @@ search the repeated terms are often exactly what the question asks about.
 copies of one template, the copied wording is noise, and down-weighting it helps. In ContractNLI,
 where dozens of NDAs share a template, the top search result comes from the right document
 roughly twice as often (0.21 to 0.62 on held-out questions, p < 0.0001), and the effect held on
-every sample and chunking we ran. It does not yet carry over to passage-level recall, and it was
-not one of the pre-registered metrics.
+every sample and chunking we ran. It does not carry over to passage-level recall.
 
-deboil is therefore being repositioned as a tool for template-heavy collections (contracts,
-leases, policies, forms built from a shared template) rather than for general legislation.
-Section 8 sets out the pre-registered tests on such collections that are now under way.
+A pre-registered replication on 500 fresh NDA questions confirmed it: 0.32 to 0.65 (section 8).
+In contract sets where documents are already easy to tell apart (merger agreements, CUAD) there is
+nothing to gain, and passage recall did not improve anywhere. The automatic detector could not tell
+template-heavy collections from others, so the feature is an explicit opt-in.
+
+deboil is therefore repositioned as a document-disambiguation aid for collections built from
+shared templates (NDAs, leases, standard agreements), not as a general fix for legislation.
 
 We publish the negative half because the idea is intuitive, the toy evidence looked strong, and
 the failure mode is general enough that others building similar filters may run into it.
@@ -262,44 +265,74 @@ This is the same document-level retrieval mismatch that Summary-Augmented Chunki
 an LLM summary per document; here it is reduced without any LLM call. Three caveats limit what it
 shows:
 
-- The metric was not pre-registered. It was noticed during the exploratory LegalBench-RAG runs;
-  the held-out samples were then a genuine second look, but not a formal test of this metric.
+- The metric was not pre-registered for these runs. It was noticed during the exploratory
+  LegalBench-RAG runs; the held-out samples were a genuine second look, and section 8 is the
+  formal, pre-registered test.
 - It does not translate into better passage recall: choosing the right NDA does not mean choosing
   the right clause within it.
 - It depends on most of the text being flagged (64% on LegalBench-RAG), the same regime that is
   harmful on JurisTCU. It is a property of template-heavy collections, not a general search gain.
 
-## 8. Template-heavy collections: tests in progress
+## 8. Template-heavy collections: a pre-registered replication
 
 The result in section 7 suggests a narrower claim: deboil helps when a large share of the
-collection is copied from a small number of templates. That claim needs its own tests, fixed in
-advance, on collections chosen for heavy template reuse rather than on general legal benchmarks.
+collection is copied from a small number of templates. We tested that claim on four contract
+collections chosen for heavy template reuse, with the protocol written down before the run.
 
-For each collection we report, before running it, the template structure (how many documents
-share a template, and what share of tokens the detector flags), and test weight-only scoring
-against plain BM25 on two metrics: right document at rank 1 (primary) and passage recall@8
-(secondary), with the same paired randomization test as above.
+**Setup.** Each collection is indexed on its own, as a user would index it:
 
-| Collection | Template structure | Right document@1: plain → deboil | p | Passage recall@8 | p |
+- ContractNLI: all 95 NDAs (3,307 chunks).
+- MAUD: 134 merger agreements.
+- CUAD: all 462 commercial contracts.
+- ACORD (The Atticus Project): 3,931 clauses, with the test-split queries.
+
+For the first three, the questions are fresh: up to 500 per collection, none of them used in any
+earlier run. Systems: plain BM25; weight-only scoring (weight 0.2, plain length, automatic
+threshold); and the same with the 25% flagged-share cap. Primary metric: right document at rank
+1 (nDCG@10 for ACORD, which is clause retrieval). Secondary: passage recall@8. Same paired
+randomization test as above.
+
+| Collection | Flagged | Plain | Weight-only | p | Capped (25%) |
 | --- | --- | --- | --- | --- | --- |
-| *Results will be added when the runs are complete.* | | | | | |
+| ContractNLI NDAs, right document@1 | 78% | 0.320 | **0.646** | < 0.0001 | 0.390 |
+| ContractNLI, passage recall@8 | | 0.088 | 0.086 | 0.84 | 0.088 |
+| MAUD, right document@1 | 63% | 0.996 | 0.996 | | 0.996 |
+| MAUD, passage recall@8 | | 0.0033 | 0.0004 | 0.06 | 0.0017 |
+| CUAD, right document@1 | 56% | 0.976 | 0.972 | 0.68 | 0.976 |
+| CUAD, passage recall@8 | | 0.0425 | 0.0430 | | 0.0396 |
+| ACORD, nDCG@10 | 90% | 0.109 | 0.097 | 0.28 | 0.108 |
 
-Whatever these runs show will be reported here, including a failure.
+**The NDA result replicates.** On 500 fresh questions, weight-only scoring doubles how often the
+top result comes from the right NDA, from 0.32 to 0.65 (95% CI of the difference +0.28 to +0.37;
+166 questions improve, 3 get worse). The 25% cap, which makes deboil safe on general legal text,
+keeps only about a fifth of the gain (0.39).
+
+**Elsewhere there is nothing to gain.** In MAUD and CUAD, plain BM25 already finds the right
+document 98–100% of the time, because questions name the parties. ACORD, where short queries use
+standard clause wording, gets slightly worse (not significant). Passage recall does not improve in
+any collection, and on MAUD it falls close to significance (p = 0.06).
+
+**The automatic detector cannot tell when to switch on.** We also tested a gate, added after the
+protocol was fixed but run on the same questions, that turns deboil on only when the
+document-frequency histogram shows a clear template peak. It found no peak in any of the four
+collections, including the NDAs: even in a set of 95 NDAs built from shared templates, the counts
+fall away smoothly from the floor. Whether a collection is template-heavy cannot be read off this
+statistic, so the user has to say so.
 
 ## 9. What changes in the library
 
-- deboil is being documented as a tool for template-heavy collections. General statutes and case law
-  are listed as a case where it does not help.
-- The default section length is now the plain token count; the content-only length is no longer
-  the default.
-- The automatic threshold is being capped: it will pick the smallest threshold at or above the
-  floor that flags at most 25% of tokens (measured on a sample of up to 2,000 sections), and warn
-  when the histogram rule would have flagged more. On every general legal dataset above this makes
-  deboil harmless.
+- **Safe by default.** With default settings, deboil leaves search equal to plain BM25 unless a
+  clear template peak is found, which on every real collection we tested means it stays off.
+- **An explicit switch for template collections.** A documented opt-in (`templates=True`) uses the
+  automatic threshold without the gate or the cap, weight 0.2 and plain length. It is documented
+  for one job: many documents built from the same template (NDAs, leases, standard agreements),
+  where it helps find the right document, not the right passage.
+- The default section length is the plain token count. Content-only length is no longer used.
 - The scan report, which shows which phrases repeat and how often, remains a working tool for
   inspecting a collection. Its value does not depend on the retrieval results.
 
-We do not claim that deboil improves retrieval or clustering on general legal collections.
+We do not claim that deboil improves retrieval or clustering on general legal collections, or
+that it improves passage-level retrieval anywhere.
 
 ## 10. Limitations of this study
 
