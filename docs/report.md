@@ -333,7 +333,7 @@ documents) and combined the two scores:
 
 The weight of 2 was tuned on the 477 ContractNLI questions not used in the replication, and then
 tested once on the same 500 fresh questions. Unlike the replication above, this protocol was not
-written down in advance.
+written down in advance; an independent re-run reproduced every number below.
 
 | ContractNLI (500 fresh questions) | Right document@1 | Passage recall@8 |
 | --- | --- | --- |
@@ -346,8 +346,8 @@ All differences against plain BM25 have p < 0.001, except passage recall for tem
 alone. On CUAD, document scores raise passage recall from 0.043 to 0.094 (p < 0.001), and on MAUD
 from 0.003 to 0.022; adding template masking on top lowers both (CUAD 0.068, MAUD 0.002).
 
-Attribution matters here. **Most of the gain comes from document-level scoring, which has nothing
-to do with boilerplate** and works with plain BM25. Template masking adds about 9 points of
+Attribution matters here. **Most of the gain comes from document-level scoring, a standard
+retrieval technique that has nothing to do with boilerplate** and works with plain BM25. Template masking adds about 9 points of
 right-document@1 on top of it on the NDAs, and nothing to passage recall. About 20% of the
 ContractNLI questions name parties that appear only in the file name, not the text, so text-only
 scoring tops out near 0.8.
@@ -363,8 +363,26 @@ Two further settings were tried on the same questions:
   ContractNLI questions name parties taken from the file names, which real users may or may not do.
 
 **Document scoring is not a general improvement.** On STARD, where the answers to one question
-are often spread over several laws, it lowered Recall@100 from 0.651 to 0.587. It helps when each
+are often spread over several laws, it lowered Recall@100 from 0.651 to 0.587 (p = 0.001). It helps when each
 question has one source document among many look-alikes, and should be used only then.
+
+### 8.2 Group-local detection (pre-registered)
+
+The root cause in section 6 suggested one more detector: instead of counting repeats across the
+whole collection, first group near-copies and flag only the wording shared inside each group.
+The protocol was fixed in advance. Documents were grouped with MinHash (128 permutations, LSH with
+32 bands of 4 rows, Jaccard similarity at least 0.5, groups of at least 3), and a 6-gram was
+flagged if it appeared in at least half of a group.
+
+**It fails.** Group-local flagging is never better than plain BM25 on any collection. It is
+significantly worse on MAUD (right document@1 0.996 → 0.954, p < 0.0001), and with a looser
+grouping (Jaccard 0.3) also on CUAD (0.976 → 0.944) and ACORD (nDCG@10 0.109 → 0.094, p = 0.02).
+A variant that counts each group once behaves almost exactly like the template preset: it keeps
+the NDA gain (0.32 → 0.646) and the JurisTCU loss (nDCG@10 0.458 → 0.436).
+
+The reason is simple: real collections contain few near-copies at the document level. The 95
+ContractNLI NDAs form no groups at all, even at Jaccard 0.3. They share clauses and phrasing, but
+each one is assembled and edited enough that whole-document similarity stays low.
 
 ## 9. What changes in the library
 
@@ -395,9 +413,9 @@ that template masking improves passage-level retrieval anywhere.
   byte sizes, and every ground-truth span reproduces its stored answer text.
 - JurisTCU's pooled judgments favour BM25-like rankings.
 - MultiEURLEX clustering used TF-IDF features and k-means only.
-- All runs used one library and one set of tokenizers. A detector based on something other than
-  raw frequency (for example, aligning near-duplicate documents first) might behave differently;
-  we did not test one.
+- All runs used one library and one set of tokenizers. Besides collection-wide frequency, we
+  tested only one other detector (group-local flagging, section 8.2). Clause-level alignment or a
+  learned detector might behave differently.
 
 ## 11. Lessons
 
