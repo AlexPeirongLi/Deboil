@@ -37,8 +37,8 @@ In contract sets where documents are already easy to tell apart (merger agreemen
 nothing to gain, and passage recall did not improve anywhere. The automatic detector could not tell
 template-heavy collections from others, so the feature is an explicit opt-in. A follow-up that
 also scores whole documents reached 0.77 on the same questions and raised passage recall from 0.09
-to 0.45, but most of that gain comes from document scoring itself, not from boilerplate handling
-(section 8.1).
+to 0.45, but most of that gain comes from document scoring itself, not from boilerplate handling,
+and document scoring hurts on statutes (section 8.1).
 
 deboil is therefore repositioned as a document-disambiguation aid for collections built from
 shared templates (NDAs, leases, standard agreements), not as a general fix for legislation.
@@ -352,6 +352,20 @@ right-document@1 on top of it on the NDAs, and nothing to passage recall. About 
 ContractNLI questions name parties that appear only in the file name, not the text, so text-only
 scoring tops out near 0.8.
 
+Two further settings were tried on the same questions:
+
+- **Plain section scores under template-aware document scores** (masking used only when scoring
+  whole documents): right document@1 0.762, passage recall@8 0.503 on ContractNLI; CUAD passage
+  recall 0.096 (against 0.068 with masking at both levels).
+- **A file-name fallback**, used only for question words that occur in no document text and in
+  exactly one file name: right document@1 0.914, passage recall@8 0.603 on ContractNLI. It never
+  fired on CUAD or MAUD. This gain says as much about the benchmark as about the method:
+  ContractNLI questions name parties taken from the file names, which real users may or may not do.
+
+**Document scoring is not a general improvement.** On STARD, where the answers to one question
+are often spread over several laws, it lowered Recall@100 from 0.651 to 0.587. It helps when each
+question has one source document among many look-alikes, and should be used only then.
+
 ## 9. What changes in the library
 
 - **Safe by default.** With default settings, deboil leaves search equal to plain BM25 unless a
@@ -361,10 +375,11 @@ scoring tops out near 0.8.
   with weight 0.2 and plain length. It is documented
   for one job: many documents built from the same template (NDAs, leases, standard agreements),
   where it helps find the right document, not the right passage.
-- **Document scores.** When the source document of each section is known, section scores can be
-  combined with whole-document scores (`SoftBM25.index(sections, documents=...)`,
-  `document_weight` 2 by default). The command line uses each input file as a document. This is
-  independent of boilerplate detection and gave the largest gains in section 8.1.
+- **Document scores, opt-in.** When the source document of each section is known, section
+  scores can be combined with whole-document scores (`SoftBM25.index(sections, documents=...)`,
+  with an optional file-name fallback). This is independent of boilerplate detection, gave the
+  largest gains in section 8.1, and stays off by default because it hurts when answers span
+  several documents.
 - The default section length is the plain token count. Content-only length is no longer used.
 - The scan report, which shows which phrases repeat and how often, remains a working tool for
   inspecting a collection. Its value does not depend on the retrieval results.
