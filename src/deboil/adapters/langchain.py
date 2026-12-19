@@ -40,6 +40,7 @@ class DeboilRetriever(BaseRetriever):
     length: LengthMode = "plain"
     document_key: str | None = None
     document_weight: float = 2.0
+    section_weight: float | None = None
     _index: SoftBM25 = PrivateAttr()
 
     def model_post_init(self, context: Any) -> None:
@@ -56,6 +57,7 @@ class DeboilRetriever(BaseRetriever):
             weight=self.weight,
             length=self.length,
             document_weight=self.document_weight,
+            section_weight=self.section_weight,
         ).index(texts, documents=documents)
 
     @classmethod

@@ -44,6 +44,7 @@ class DeboilRetriever(BaseRetriever):
         length: LengthMode = "plain",
         score_documents: bool = False,
         document_weight: float = 2.0,
+        section_weight: float | None = None,
         **kwargs: Any,
     ) -> None:
         super().__init__(**kwargs)
@@ -55,7 +56,11 @@ class DeboilRetriever(BaseRetriever):
         self.similarity_top_k = similarity_top_k
         documents = [str(node.ref_doc_id) for node in self.nodes] if score_documents else None
         self._index = SoftBM25(
-            self.model, weight=weight, length=length, document_weight=document_weight
+            self.model,
+            weight=weight,
+            length=length,
+            document_weight=document_weight,
+            section_weight=section_weight,
         ).index(texts, documents=documents)
 
     def _retrieve(self, query_bundle: QueryBundle) -> list[NodeWithScore]:

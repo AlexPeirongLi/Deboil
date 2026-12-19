@@ -416,8 +416,11 @@ def search(
         documents = [section.document_id for section in sections]
         if document_weight is None:
             document_weight = 2.0 if templates else 0.0
+        # With document scores, the template picks the document and passages
+        # inside it are ranked on their full wording.
+        section_weight = 1.0 if templates and document_weight > 0 else None
         soft = (
-            SoftBM25(model, document_weight=document_weight)
+            SoftBM25(model, document_weight=document_weight, section_weight=section_weight)
             .index_masks(masks, documents=documents)
             .search(query, k)
         )

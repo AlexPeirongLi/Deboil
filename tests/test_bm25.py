@@ -87,7 +87,14 @@ def test_index_records_model_fingerprint(chinese_model):
 
 @pytest.mark.parametrize(
     "arguments",
-    [{"weight": -0.1}, {"weight": 1.5}, {"k1": -1}, {"b": 2}, {"length": "short"}],
+    [
+        {"weight": -0.1},
+        {"weight": 1.5},
+        {"section_weight": 2},
+        {"k1": -1},
+        {"b": 2},
+        {"length": "short"},
+    ],
 )
 def test_invalid_parameters(chinese_model, arguments):
     with pytest.raises(DeboilError):
@@ -163,6 +170,24 @@ def test_one_document_keeps_the_section_order(portuguese_model):
         hit.position for hit in plain.search(query, 5)
     ]
     assert single.document_count == 1
+
+
+def test_section_weight_scores_sections_on_full_wording(portuguese_model):
+    sections = toy_portuguese.sections
+    query = toy_portuguese.queries[0]
+    plain = SoftBM25(portuguese_model, weight=1.0).index(sections).get_scores(query)
+    split = SoftBM25(portuguese_model, weight=0.2, section_weight=1.0).index(sections)
+    numpy.testing.assert_allclose(split.get_scores(query), plain, rtol=1e-6)
+
+
+def test_section_weight_keeps_the_template_down_for_documents():
+    sections, documents = template_contracts()
+    model = Deboil(min_prominence=None).fit(sections)
+    query = "how many days written notice to end the Dunmore agreement"
+    engine = SoftBM25(model, weight=0.2, section_weight=1.0).index(sections, documents=documents)
+    best = engine.search(query, 1)[0]
+    assert documents[best.position] == "Dunmore"
+    assert "notice" in sections[best.position]
 
 
 def test_document_names_are_checked(chinese_model):

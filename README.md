@@ -34,6 +34,9 @@ recall of the top 8 sections from 8.8% to 44.8%. On CUAD it doubled top-8 recall
 document: on STARD, where answers come from several laws, grouping articles by law
 cut recall@100 from 0.651 to 0.587. So it is opt-in: `documents=` in Python, on by
 default with `--templates` in the CLI (`--document-weight` to change it).
+There the template is turned down only to choose the document, and passages
+inside it are ranked on their full wording (`section_weight=1.0` in Python):
+ContractNLI top-8 recall rises to 50.3% (right document 76.2%), CUAD to 9.6%.
 
 Status: early development. Documentation: <https://alexpeirongli.github.io/deboil/>
 

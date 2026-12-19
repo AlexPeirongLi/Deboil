@@ -16,6 +16,10 @@ All notable changes are listed here. Versions follow [Semantic Versioning](https
   `document_key=` on the LangChain retriever, `score_documents=True` on the
   LlamaIndex one. ContractNLI right document at rank 1: 0.320 plain, 0.646 with
   templates, 0.774 with templates and document scores.
+- `section_weight` on `SoftBM25` and both retrievers: the boilerplate weight for
+  section scores alone. `deboil search --templates` uses 1.0, so the template only
+  steers the choice of document (ContractNLI top-8 recall 0.448 → 0.503, CUAD
+  0.068 → 0.096, right document 0.774 → 0.762).
 - The automatic threshold is used only when the collection has a clear copied
   template (`min_prominence`, `--min-prominence`); otherwise nothing is hidden.
 - `Deboil.for_templates()` and `--templates` for collections built from one

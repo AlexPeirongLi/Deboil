@@ -13,7 +13,10 @@ are scored too (same formula, IDF over documents) and a section's score becomes
 
     section score / best section score + document_weight x document score / best document score
 
-so the sections of the best-matching document rise to the top. In collections of
+so the sections of the best-matching document rise to the top. ``section_weight``
+sets the boilerplate weight for the section scores alone: with ``weight=0.2`` and
+``section_weight=1.0`` the template is turned down to choose the document, while
+passages inside it are ranked on their full wording. In collections of
 near-identical documents this is what finds the right document: the few words that
 tell documents apart (names, places, products) are rare per document but spread
 over many sections.
@@ -75,6 +78,13 @@ class _Postings:
         return totals
 
 
+def _weighted(normal: Counter[str], boilerplate: Counter[str], weight: float) -> dict[str, float]:
+    counts = {token: float(count) for token, count in normal.items()}
+    for token, count in boilerplate.items():
+        counts[token] = counts.get(token, 0.0) + weight * count
+    return counts
+
+
 class SoftBM25:
     """BM25 search that turns boilerplate down instead of removing it."""
 
@@ -86,9 +96,12 @@ class SoftBM25:
         b: float = 0.75,
         length: LengthMode = "plain",
         document_weight: float = 2.0,
+        section_weight: float | None = None,
     ) -> None:
         if not 0 <= weight <= 1:
             raise DeboilError(f"weight must be in [0, 1], got {weight!r}")
+        if section_weight is not None and not 0 <= section_weight <= 1:
+            raise DeboilError(f"section_weight must be in [0, 1], got {section_weight!r}")
         if k1 < 0 or not 0 <= b <= 1:
             raise DeboilError(f"need k1 >= 0 and 0 <= b <= 1, got k1={k1!r}, b={b!r}")
         if length not in ("content", "plain"):
@@ -97,6 +110,7 @@ class SoftBM25:
             raise DeboilError(f"document_weight must be >= 0, got {document_weight!r}")
         self.model = model
         self.weight = weight
+        self.section_weight = weight if section_weight is None else section_weight
         self.k1 = k1
         self.b = b
         self.length = length
@@ -144,15 +158,19 @@ class SoftBM25:
             raise DeboilError(f"{len(documents)} document names for {len(masks)} sections")
         if not masks:
             raise DeboilError("cannot index an empty collection")
-        counts_per_section: list[dict[str, float]] = []
+        normal_counts: list[Counter[str]] = []
+        boilerplate_counts: list[Counter[str]] = []
         lengths: list[int] = []
         seen: set[str] = set()
         for mask in masks:
-            counts: dict[str, float] = {}
+            normal: Counter[str] = Counter()
+            boilerplate: Counter[str] = Counter()
             for token, flag in zip(mask.tokens, mask.flags, strict=True):
-                counts[token] = counts.get(token, 0.0) + (self.weight if flag else 1.0)
-            counts_per_section.append(counts)
-            seen.update(counts)
+                (boilerplate if flag else normal)[token] += 1
+            normal_counts.append(normal)
+            boilerplate_counts.append(boilerplate)
+            seen.update(normal)
+            seen.update(boilerplate)
             if self.length == "content":
                 lengths.append(max(1, mask.flags.count(False)))
             else:
@@ -160,6 +178,10 @@ class SoftBM25:
 
         total = len(masks)
         self.vocabulary = {token: row for row, token in enumerate(sorted(seen))}
+        counts_per_section = [
+            _weighted(normal, boilerplate, self.section_weight)
+            for normal, boilerplate in zip(normal_counts, boilerplate_counts, strict=True)
+        ]
         postings = self._postings(counts_per_section, lengths)
         self._indptr, self._indices, self._data = postings.indptr, postings.indices, postings.data
 
@@ -171,11 +193,11 @@ class SoftBM25:
             section_documents = [numbers.setdefault(name, len(numbers)) for name in documents]
             document_counts: list[dict[str, float]] = [{} for _ in numbers]
             document_lengths = [0] * len(numbers)
-            for number, counts, section_length in zip(
-                section_documents, counts_per_section, lengths, strict=True
+            for number, normal, boilerplate, section_length in zip(
+                section_documents, normal_counts, boilerplate_counts, lengths, strict=True
             ):
                 merged = document_counts[number]
-                for token, frequency in counts.items():
+                for token, frequency in _weighted(normal, boilerplate, self.weight).items():
                     merged[token] = merged.get(token, 0.0) + frequency
                 document_lengths[number] += section_length
             self._document_postings = self._postings(document_counts, document_lengths)
