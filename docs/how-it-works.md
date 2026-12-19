@@ -33,6 +33,9 @@ so words are never cut into pieces. Chinese is scored with overlapping
 character pairs, like Lucene's CJK analyzer; a pair is boilerplate only if both
 characters are covered.
 
+With `Deboil(chinese_tokens="words")` and `pip install "deboil[cjk]"`,
+Chinese is segmented into words with rjieba instead.
+
 ## 5. Score
 
 Soft BM25 uses the Lucene formula with two changes:

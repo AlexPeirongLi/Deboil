@@ -23,7 +23,7 @@ from deboil.errors import DeboilError, NotFittedError
 from deboil.mask import Mask
 from deboil.model import Deboil
 from deboil.normalise import normalise
-from deboil.tokenize import scoring_terms
+from deboil.tokenize import ChineseTokens, scoring_terms
 
 LengthMode = Literal["content", "plain"]
 
@@ -37,9 +37,9 @@ class Hit:
     id: str | None = None
 
 
-def query_tokens(query: str) -> list[str]:
+def query_tokens(query: str, chinese: ChineseTokens = "bigrams") -> list[str]:
     """Tokenize a question the same way as sections. Questions are never masked."""
-    return [term.text for term in scoring_terms(normalise(query).lowered)]
+    return [term.text for term in scoring_terms(normalise(query).lowered, chinese)]
 
 
 def lucene_idf(document_frequency: int, total: int) -> float:
@@ -139,7 +139,7 @@ class SoftBM25:
         if self._indptr is None:
             raise NotFittedError("call index() first")
         totals = numpy.zeros(self.section_count, dtype=numpy.float32)
-        for token in query_tokens(query):
+        for token in query_tokens(query, self.model.config.chinese_tokens):
             row = self.vocabulary.get(token)
             if row is not None:
                 start, end = self._indptr[row], self._indptr[row + 1]
