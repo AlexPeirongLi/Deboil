@@ -138,7 +138,7 @@ def test_failed_download_leaves_no_partial_file(tmp_path, monkeypatch):
 
 def test_default_cache_folder(monkeypatch, tmp_path):
     monkeypatch.delenv("DEBOIL_CACHE", raising=False)
-    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setattr(datasets.Path, "home", lambda: tmp_path)
     assert datasets.cache_folder() == tmp_path / ".cache" / "deboil"
 
 
