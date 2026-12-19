@@ -1,0 +1,33 @@
+name: New rule pack
+description: Propose or contribute rules for a legal system, standard family or document type
+labels: ["rule pack"]
+body:
+  - type: input
+    id: scope
+    attributes:
+      label: What the pack covers
+      placeholder: "German federal law (BGB, HGB references)"
+    validations:
+      required: true
+  - type: textarea
+    id: protect
+    attributes:
+      label: Text that must never be hidden
+      description: Codes, article and law references. Give a few real-looking examples.
+    validations:
+      required: true
+  - type: textarea
+    id: atomic
+    attributes:
+      label: Text hidden only as a whole
+      description: Amounts, dates, durations in this language or format.
+  - type: textarea
+    id: split
+    attributes:
+      label: Where a section starts
+      description: Headings such as "§ 12" or "Article 5".
+  - type: input
+    id: source
+    attributes:
+      label: Public source for examples
+      description: A public URL; never paste text you may not share.

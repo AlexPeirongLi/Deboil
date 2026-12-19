@@ -1,0 +1,24 @@
+name: Bug report
+description: Something deboil did wrong
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened and what you expected
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: How to reproduce
+      description: A few self-written sections and the command or code. Please don't paste confidential text.
+      render: python
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: deboil version, Python version and OS
+    validations:
+      required: true

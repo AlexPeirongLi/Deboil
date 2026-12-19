@@ -6,7 +6,7 @@ deboil finds the wording that repeats across a collection and turns it down in
 BM25 scoring, or removes it for clustering and embeddings. Your LLM still gets the
 original text.
 
-Status: early development. The design is in [docs/DESIGN.md](docs/DESIGN.md).
+Status: early development. Documentation: <https://alexpeirongli.github.io/deboil/>
 
 ## Install
 
@@ -63,4 +63,5 @@ or pass your own file with `--protect my-pack.yaml`.
 
 ## License
 
-Apache License 2.0. See [LICENSE](LICENSE).
+Apache License 2.0. See [LICENSE](https://github.com/AlexPeirongLi/deboil/blob/main/LICENSE).
+Contributions are welcome: see [CONTRIBUTING.md](https://github.com/AlexPeirongLi/deboil/blob/main/CONTRIBUTING.md).
