@@ -18,6 +18,12 @@ sections contain it, once per section. The automatic threshold is the most
 common count in that histogram, at or above max(3, 1% of sections). Runs that
 reach it are boilerplate.
 
+On real collections that count can flag most of the text, which hurts search.
+So by default deboil raises the threshold until at most 25% of tokens are
+flagged (`max_flagged_share=0.25`; `None` or `--max-flagged-share off` turns
+this off). Collections that really are mostly template text, such as the
+examples in this repository, need the cap turned off.
+
 Character runs work the same way in every language and don't need a word list.
 
 ## 3. Protect

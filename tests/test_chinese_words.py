@@ -23,7 +23,7 @@ def test_long_chinese_words_follow_the_cover_threshold():
 
 
 def test_words_mode_keeps_the_content_length_gain_on_the_chinese_toy_set():
-    model = Deboil(chinese_tokens="words").fit(toy_chinese.sections)
+    model = Deboil(max_flagged_share=None, chinese_tokens="words").fit(toy_chinese.sections)
     engine = SoftBM25(model, length="content").index(toy_chinese.sections)
     ranks = []
     for query, target in zip(toy_chinese.queries, toy_chinese.targets, strict=True):
@@ -33,7 +33,7 @@ def test_words_mode_keeps_the_content_length_gain_on_the_chinese_toy_set():
 
 
 def test_words_mode_is_saved_with_the_model(tmp_path):
-    model = Deboil(chinese_tokens="words").fit(toy_chinese.sections)
+    model = Deboil(max_flagged_share=None, chinese_tokens="words").fit(toy_chinese.sections)
     model.save(tmp_path / "model.json")
     assert Deboil.load(tmp_path / "model.json").config.chinese_tokens == "words"
 

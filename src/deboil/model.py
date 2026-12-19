@@ -5,8 +5,9 @@ from __future__ import annotations
 import dataclasses
 import hashlib
 import json
+import random
 import warnings
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -23,6 +24,7 @@ if TYPE_CHECKING:
 SCHEMA_VERSION = 1
 HARD_MINIMUM_SECTIONS = 5
 NEW_DATA_WARNING_SHARE = 0.2
+FLAGGED_SHARE_SAMPLE = 2000
 
 
 def section_hash(section: str) -> str:
@@ -104,9 +106,24 @@ class Deboil:
             )
         texts = [normalise(section).lowered for section in sections]
         self._set_fitted_sections(len(sections), {section_hash(section) for section in sections})
-        self._set_detection(
-            detect(texts, self.config.ngram_length, self.config.min_share, documents)
+        detection = detect(
+            texts,
+            self.config.ngram_length,
+            self.config.min_share,
+            documents,
+            self._flagged_share_function(sections),
+            self.config.max_flagged_share,
         )
+        if detection.capped is not None:
+            old_threshold, old_share, new_share = detection.capped
+            warnings.warn(
+                f"the automatic threshold {old_threshold} flagged {old_share:.0%} of tokens; "
+                f"raised to {detection.threshold} ({new_share:.0%} flagged) to stay within "
+                f"max_flagged_share={self.config.max_flagged_share}",
+                DeboilWarning,
+                stacklevel=2,
+            )
+        self._set_detection(detection)
         return self
 
     def transform(self, sections: Sequence[str]) -> list[Mask]:
@@ -212,6 +229,33 @@ class Deboil:
     def _set_detection(self, detection: Detection) -> None:
         self._detection = detection
         self._boilerplate = frozenset(detection.boilerplate)
+
+    def _flagged_share_function(self, sections: Sequence[str]) -> Callable[[frozenset[str]], float]:
+        """Share of tokens a set of runs flags, measured on a fixed sample of sections."""
+        count = min(FLAGGED_SHARE_SAMPLE, len(sections))
+        sample = [
+            sections[index]
+            for index in sorted(random.Random(0).sample(range(len(sections)), count))
+        ]
+        allow = self._allow_phrases()
+
+        def flagged_share(boilerplate: frozenset[str]) -> float:
+            flagged = tokens = 0
+            for section in sample:
+                mask = build_mask(
+                    section,
+                    boilerplate,
+                    self.config.ngram_length,
+                    self.config.cover_threshold,
+                    self.rules,
+                    allow,
+                    self.config.chinese_tokens,
+                )
+                flagged += sum(mask.flags)
+                tokens += len(mask.flags)
+            return flagged / tokens if tokens else 0.0
+
+        return flagged_share
 
     def _set_fitted_sections(self, count: int, hashes: set[str]) -> None:
         self._fitted_count = count

@@ -33,23 +33,23 @@ def test_overrides_do_not_change_the_given_config():
 
 def test_too_few_sections():
     with pytest.raises(TooFewSectionsError):
-        Deboil().fit(["a", "b", "c", "d"])
+        Deboil(max_flagged_share=None).fit(["a", "b", "c", "d"])
 
 
 def test_warns_below_min_sections():
     with pytest.warns(DeboilWarning, match="only 8 sections"):
-        Deboil().fit(toy_chinese.sections[:8])
+        Deboil(max_flagged_share=None).fit(toy_chinese.sections[:8])
 
 
 def test_single_string_is_rejected():
     with pytest.raises(DeboilError, match="not a single string"):
-        Deboil().fit("one long text")
+        Deboil(max_flagged_share=None).fit("one long text")
     with pytest.raises(DeboilError, match="not a single string"):
-        Deboil().fit(toy_chinese.sections).transform("one long text")
+        Deboil(max_flagged_share=None).fit(toy_chinese.sections).transform("one long text")
 
 
 def test_use_before_fit():
-    model = Deboil()
+    model = Deboil(max_flagged_share=None)
     assert not model.is_fitted
     with pytest.raises(NotFittedError):
         model.transform(["text"])
@@ -89,8 +89,8 @@ def test_save_and_load_give_identical_masks(tmp_path, portuguese_model):
 
 def test_model_file_is_deterministic(tmp_path):
     first, second = tmp_path / "first.json", tmp_path / "second.json"
-    Deboil().fit(toy_chinese.sections).save(first)
-    Deboil().fit(toy_chinese.sections).save(second)
+    Deboil(max_flagged_share=None).fit(toy_chinese.sections).save(first)
+    Deboil(max_flagged_share=None).fit(toy_chinese.sections).save(second)
     assert first.read_bytes() == second.read_bytes()
 
 
@@ -129,13 +129,13 @@ def test_fixed_min_share():
 
 def test_document_ids_must_match_sections():
     with pytest.raises(DeboilError, match="3 document ids for 16 sections"):
-        Deboil().fit(toy_portuguese.sections[:16], ["a", "b", "c"])
+        Deboil(max_flagged_share=None).fit(toy_portuguese.sections[:16], ["a", "b", "c"])
 
 
 def test_counting_by_document_ignores_one_document_repeating_itself():
     sections = toy_portuguese.sections
-    by_section = Deboil().fit(sections)
-    by_document = Deboil().fit(sections, ["one"] * len(sections))
+    by_section = Deboil(max_flagged_share=None).fit(sections)
+    by_document = Deboil(max_flagged_share=None).fit(sections, ["one"] * len(sections))
     assert by_section.boilerplate
     assert by_document.boilerplate == ()
 
@@ -146,7 +146,7 @@ def test_no_new_data_warning_for_fitted_sections(portuguese_model):
 
 
 def test_warns_once_when_new_sections_pass_a_fifth_of_the_collection():
-    model = Deboil().fit(toy_portuguese.sections)
+    model = Deboil(max_flagged_share=None).fit(toy_portuguese.sections)
     new = [f"Cláusula nova número {number}." for number in range(9)]
     model.transform(new[:8])
     with pytest.warns(DeboilWarning, match=r"9 new sections since fit\(\) on 40"):
@@ -179,3 +179,33 @@ def test_malformed_section_hashes(portuguese_model):
 def test_save_reports_unwritable_paths(tmp_path, portuguese_model):
     with pytest.raises(DeboilError, match="cannot write model file"):
         portuguese_model.save(tmp_path / "missing" / "model.deboil")
+
+
+def test_auto_threshold_is_capped_by_default():
+    with pytest.warns(DeboilWarning, match="threshold 8 flagged 89% of tokens; raised to 9"):
+        model = Deboil().fit(toy_portuguese.sections)
+    assert model.threshold == 9
+    assert model.threshold_reason.startswith("capped:")
+    masks = model.transform(toy_portuguese.sections)
+    share = sum(sum(mask.flags) for mask in masks) / sum(len(mask.flags) for mask in masks)
+    assert share <= 0.25
+
+
+def test_cap_can_be_switched_off_and_is_saved(tmp_path):
+    model = Deboil(max_flagged_share=None).fit(toy_portuguese.sections)
+    assert model.threshold == 8
+    path = tmp_path / "model.deboil"
+    model.save(path)
+    assert Deboil.load(path).config.max_flagged_share is None
+
+
+def test_model_files_without_the_cap_setting_still_load(portuguese_model):
+    data = portuguese_model.to_dict()
+    del data["config"]["max_flagged_share"]
+    assert Deboil.from_dict(data).config.max_flagged_share == 0.25
+
+
+@pytest.mark.parametrize("value", [0, 1.5, "a lot"])
+def test_invalid_max_flagged_share(value):
+    with pytest.raises(DeboilError, match="max_flagged_share"):
+        Deboil(max_flagged_share=value)
