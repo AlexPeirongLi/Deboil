@@ -53,6 +53,14 @@ LengthMode = Literal["content", "plain"]
 
 
 @dataclass(frozen=True)
+class DocumentHit:
+    """One document result: its name as given at indexing, and its score."""
+
+    name: str
+    score: float
+
+
+@dataclass(frozen=True)
 class Hit:
     """One search result: position in the indexed sections, optional id, score."""
 
@@ -151,6 +159,7 @@ class SoftBM25:
         self._document_postings: _Postings | None = None
         self._section_documents = numpy.zeros(0, dtype=numpy.int32)
         self.document_count = 0
+        self.document_names: list[str] = []
         self._name_owners: dict[str, int] = {}
 
     def index(
@@ -214,6 +223,7 @@ class SoftBM25:
         self._document_postings = None
         self._section_documents = numpy.zeros(0, dtype=numpy.int32)
         self.document_count = 0
+        self.document_names = []
         self._name_owners = {}
         if documents is not None:
             numbers: dict[str, int] = {}
@@ -231,6 +241,7 @@ class SoftBM25:
             self._section_documents = numpy.asarray(section_documents, dtype=numpy.int32)
             self._name_owners = self._unique_name_words(numbers)
             self.document_count = len(numbers)
+            self.document_names = list(numbers)
         self.section_count = total
         self.ids = list(ids) if ids is not None else None
         self.model_fingerprint = self.model.fingerprint()
@@ -289,11 +300,22 @@ class SoftBM25:
         totals = sections.score(rows)
         if self._document_postings is None or self.document_weight == 0:
             return totals
-        document_totals = self._document_postings.score(rows)
+        document_totals = self._relative_document_scores(tokens, rows)
         best_section = float(totals.max())
-        best_document = float(document_totals.max())
         if best_section > 0:
             totals /= best_section
+        blended = (
+            totals + numpy.float32(self.document_weight) * document_totals[self._section_documents]
+        )
+        return blended.astype(numpy.float32)
+
+    def _relative_document_scores(
+        self, tokens: Sequence[str], rows: Sequence[int]
+    ) -> npt.NDArray[numpy.float32]:
+        """Document scores divided by the best one, plus 1 for each matching name word."""
+        assert self._document_postings is not None
+        document_totals = self._document_postings.score(rows)
+        best_document = float(document_totals.max())
         if best_document > 0:
             document_totals /= best_document
         if self.match_document_names:
@@ -301,10 +323,27 @@ class SoftBM25:
                 owner = self._name_owners.get(token)
                 if owner is not None:
                     document_totals[owner] += 1
-        blended = (
-            totals + numpy.float32(self.document_weight) * document_totals[self._section_documents]
-        )
-        return blended.astype(numpy.float32)
+        return document_totals
+
+    def search_documents(self, query: str, k: int = 1) -> list[DocumentHit]:
+        """The ``k`` best documents for ``query``, best first.
+
+        Needs ``documents=`` at indexing. The score is the document's BM25 score
+        relative to the best document, plus the name fallback, so the best text
+        match scores 1. Use it to restrict another retriever (a vector store
+        filter, for example) to the documents that deboil picks.
+        """
+        if self._indptr is None:
+            raise NotFittedError("call index() first")
+        if self._document_postings is None:
+            raise DeboilError("search_documents needs documents= when indexing")
+        if k < 1:
+            raise DeboilError(f"k must be at least 1, got {k}")
+        tokens = query_tokens(query, self.model.config.chinese_tokens)
+        rows = [row for token in tokens if (row := self.vocabulary.get(token)) is not None]
+        scores = self._relative_document_scores(tokens, rows)
+        order = numpy.argsort(-scores, kind="stable")[:k]
+        return [DocumentHit(self.document_names[number], float(scores[number])) for number in order]
 
     def search(self, query: str, k: int = 10) -> list[Hit]:
         """The ``k`` best sections, best first; ties go to the earlier section."""
