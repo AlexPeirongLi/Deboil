@@ -62,6 +62,14 @@ ProminenceOption = Annotated[
         "(default 2), or 'off' to flag the most common repeat even without a clear template."
     ),
 ]
+TemplatesOption = Annotated[
+    bool,
+    typer.Option(
+        "--templates",
+        help="The documents share a template (NDAs, leases, forms): always treat the "
+        "most common repeat as boilerplate. Helps pick the right document, not the passage.",
+    ),
+]
 MaxFlaggedOption = Annotated[
     str,
     typer.Option(
@@ -116,6 +124,7 @@ def _load(
     count_by: str = "section",
     max_flagged_share: str = "off",
     min_prominence: str = "2",
+    templates: bool = False,
 ) -> tuple[Deboil, list[Section]]:
     if count_by not in ("section", "document"):
         raise DeboilError(f"--count-by must be section or document, got {count_by!r}")
@@ -126,6 +135,8 @@ def _load(
             "max_flagged_share": _parse_number(max_flagged_share, "--max-flagged-share"),
             "min_prominence": _parse_number(min_prominence, "--min-prominence"),
         }
+        if templates:
+            settings.update(min_prominence=None, max_flagged_share=None)
         if protect:
             settings["protect"] = protect
         model = Deboil(**settings)
@@ -179,6 +190,7 @@ def scan(
     count_by: CountByOption = "section",
     max_flagged_share: MaxFlaggedOption = "off",
     min_prominence: ProminenceOption = "2",
+    templates: TemplatesOption = False,
 ) -> None:
     """Report the boilerplate in a collection."""
     if output_format not in ("terminal", "json", "html"):
@@ -196,6 +208,7 @@ def scan(
             count_by,
             max_flagged_share,
             min_prominence,
+            templates,
         )
         texts = [section.text for section in sections]
         masks = model.transform(texts)
@@ -281,6 +294,7 @@ def clean(
     count_by: CountByOption = "section",
     max_flagged_share: MaxFlaggedOption = "off",
     min_prominence: ProminenceOption = "2",
+    templates: TemplatesOption = False,
 ) -> None:
     """Write text without boilerplate, for clustering and embeddings (never for the LLM)."""
     try:
@@ -294,6 +308,7 @@ def clean(
             count_by,
             max_flagged_share,
             min_prominence,
+            templates,
         )
         masks = model.transform([section.text for section in sections])
     except DeboilError as error:
@@ -331,6 +346,7 @@ def fit(
     count_by: CountByOption = "section",
     max_flagged_share: MaxFlaggedOption = "off",
     min_prominence: ProminenceOption = "2",
+    templates: TemplatesOption = False,
 ) -> None:
     """Learn the boilerplate of a collection and save the model."""
     try:
@@ -344,6 +360,7 @@ def fit(
             count_by,
             max_flagged_share,
             min_prominence,
+            templates,
         )
         model.save(model_path)
     except DeboilError as error:
@@ -369,6 +386,7 @@ def search(
     count_by: CountByOption = "section",
     max_flagged_share: MaxFlaggedOption = "off",
     min_prominence: ProminenceOption = "2",
+    templates: TemplatesOption = False,
 ) -> None:
     """Search with soft BM25, optionally next to plain BM25."""
     if preview not in ("content", "original"):
@@ -384,6 +402,7 @@ def search(
             count_by,
             max_flagged_share,
             min_prominence,
+            templates,
         )
         texts = [section.text for section in sections]
         masks = model.transform(texts)

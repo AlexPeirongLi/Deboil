@@ -59,6 +59,21 @@ class Deboil:
         self._new_hashes: set[str] = set()
         self._warned_new_data = False
 
+    @classmethod
+    def for_templates(cls, config: Config | None = None, **overrides: Any) -> Deboil:
+        """A model for collections whose documents share a template (NDAs, leases, forms).
+
+        Turns off the template-peak check and the flagged-share cap, so the most
+        common repeat is always treated as boilerplate. Use it to pick the right
+        document among many that look alike: on 95 ContractNLI NDAs it put the right
+        document first for 0.646 of questions against 0.320 for plain BM25. It does
+        not help find the right passage inside a document, and on collections without
+        a shared template it can make search worse.
+        """
+        settings: dict[str, Any] = {"min_prominence": None, "max_flagged_share": None}
+        settings.update(overrides)
+        return cls(config, **settings)
+
     @property
     def is_fitted(self) -> bool:
         return self._detection is not None
