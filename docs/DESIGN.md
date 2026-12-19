@@ -334,14 +334,14 @@ These are drafts and ideas only: Alex must rewrite every public text in his own 
 - Deboil, an LLM-free fix for template text in RAG retrieval
 - I made BM25 ignore boilerplate in contracts and laws
 
-**30-second GIF** (300 rental-agreement-style clauses that we write, with a shared penalty template; real output only, recorded with asciinema or vhs):
+**30-second GIF** (`examples/leases`: 28 self-written rental agreements, 308 sections, built by `scripts/make_leases.py`, with a shared breach paragraph in about half the clauses; real output only, recorded with asciinema or vhs):
 
 | Time | Command | What the viewer sees |
 | --- | --- | --- |
 | 0–5 s | `pip install deboil` | The install |
-| 5–12 s | `deboil scan ./leases --split article` | Boilerplate share and the top phrase family |
-| 12–25 s | `deboil search ./leases "what happens if the tenant keeps a pet without permission" --compare` | Plain BM25 shows general penalty clauses; deboil shows the pet clause first |
-| 25–30 s | `deboil scan ./leases --format html` | The colour report |
+| 5–12 s | `deboil scan examples/leases --split heading` | Boilerplate share and the top phrase family |
+| 12–25 s | `deboil search examples/leases "what happens if the tenant keeps a pet without permission" --split heading --compare` | Plain BM25 shows general penalty clauses; deboil shows the pet clause first |
+| 25–30 s | `deboil scan examples/leases --split heading --format html --out report.html` | The colour report |
 
 ## Sources
 

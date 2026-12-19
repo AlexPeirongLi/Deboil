@@ -25,3 +25,4 @@ All notable changes are listed here. Versions follow [Semantic Versioning](https
 - `--count-by document` and `Deboil.fit(sections, documents)` to count shared wording
   once per document instead of once per section.
 - A warning when a saved model is used on a collection that is more than 20% new.
+- `examples/leases`: a self-written rental agreement collection for the demo.
