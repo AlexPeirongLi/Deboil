@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 from typing import Literal
 
 from deboil.errors import DeboilError
+from deboil.tokenize import ChineseTokens
 
 MinShare = float | Literal["auto"]
 
@@ -23,6 +24,8 @@ class Config:
             characters is covered by boilerplate runs.
         protect: rule packs to load: built-in names or paths to .yaml files.
         allow: phrases that are never hidden.
+        chinese_tokens: "bigrams" (overlapping character pairs) or "words"
+            (rjieba segmentation, needs the ``cjk`` extra).
     """
 
     ngram_length: int = 6
@@ -31,6 +34,7 @@ class Config:
     cover_threshold: float = 0.8
     protect: list[str] = field(default_factory=lambda: ["generic"])
     allow: list[str] = field(default_factory=list)
+    chinese_tokens: ChineseTokens = "bigrams"
 
     def __post_init__(self) -> None:
         self.validate()
@@ -47,5 +51,9 @@ class Config:
             raise DeboilError(f"min_sections must be a positive integer, got {self.min_sections!r}")
         if not 0 < self.cover_threshold <= 1:
             raise DeboilError(f"cover_threshold must be in (0, 1], got {self.cover_threshold!r}")
+        if self.chinese_tokens not in ("bigrams", "words"):
+            raise DeboilError(
+                f'chinese_tokens must be "bigrams" or "words", got {self.chinese_tokens!r}'
+            )
         if isinstance(self.protect, str) or isinstance(self.allow, str):
             raise DeboilError("protect and allow must be lists of strings, not a single string")

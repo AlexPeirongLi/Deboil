@@ -10,7 +10,7 @@ import regex
 from deboil.detect import covered_characters
 from deboil.normalise import NormalisedText, normalise
 from deboil.protect import RuleSet
-from deboil.tokenize import scoring_terms, term_flags
+from deboil.tokenize import ChineseTokens, scoring_terms, term_flags
 
 Span = tuple[int, int]
 
@@ -123,11 +123,12 @@ def build_mask(
     cover_threshold: float,
     rules: RuleSet,
     allow: Sequence[str],
+    chinese_tokens: ChineseTokens = "bigrams",
 ) -> Mask:
     """Build the Mask of one section."""
     result = hide_characters(section, boilerplate, ngram_length, rules, allow)
     text = result.text
-    terms = scoring_terms(text.lowered)
+    terms = scoring_terms(text.lowered, chinese_tokens)
     flags = term_flags(terms, result.hidden, cover_threshold)
     share = sum(flags) / len(flags) if flags else 0.0
     return Mask(

@@ -15,3 +15,4 @@ All notable changes are listed here. Versions follow [Semantic Versioning](https
 - Command-line tool: `scan` (terminal, JSON, HTML), `clean`, `fit`, `search`,
   `allow`, `packs`.
 - LangChain and LlamaIndex adapters.
+- Optional Chinese word segmentation with rjieba (`chinese_tokens="words"`, `deboil[cjk]`).

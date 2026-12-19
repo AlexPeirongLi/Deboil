@@ -121,7 +121,7 @@ hits = SoftBM25(db).index(texts).search("query", k=8)
 ### Text handling
 
 - **Normaliser:** NFKC plus lowercase for detection, with a map back to the original characters. Rule packs match on the case-preserved text (prototype bug 1). NFKC runs per grapheme cluster, so “e” + combining accent and the precomposed “é” give the same runs; lowercasing that would change a character’s length (“İ”) is skipped, so the cased and lowercased text share one offset map.
-- **Tokens:** spaced languages use words; Chinese masks per character and scores with overlapping character pairs (like Lucene’s CJK analyzer). A pair is boilerplate only if both characters are covered. A Han character with no Han neighbour is kept as a one-character token, as Lucene does; the prototype dropped it. The golden numbers are unchanged. rjieba words are an option (`deboil[cjk]`).
+- **Tokens:** spaced languages use words; Chinese masks per character and scores with overlapping character pairs (like Lucene’s CJK analyzer). A pair is boilerplate only if both characters are covered. A Han character with no Han neighbour is kept as a one-character token, as Lucene does; the prototype dropped it. The golden numbers are unchanged. rjieba words are an option: `Deboil(chinese_tokens="words")` with `deboil[cjk]`. Segmented words of three or more characters follow the 80% word rule; on the Chinese toy set, words give plain BM25 4/8 top-1 (bigrams 2/8) and the same 8/8 in soft mode.
 - **Word rule:** a word is hidden only if 80% or more of its characters are boilerplate, so words are never cut into pieces.
 
 ### Detector

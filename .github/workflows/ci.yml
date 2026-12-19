@@ -58,6 +58,9 @@ jobs:
           - name: langchain newest
             package: langchain-core>=1.0,<2
             tests: tests/test_adapter_langchain.py
+          - name: cjk words
+            package: rjieba>=0.1.11
+            tests: tests/test_chinese_words.py
           - name: llamaindex oldest
             package: llama-index-core==0.14.0
             tests: tests/test_adapter_llamaindex.py

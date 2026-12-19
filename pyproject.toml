@@ -35,7 +35,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-cjk = ["rjieba>=0.1"]
+cjk = ["rjieba>=0.1.11"]
 langchain = ["langchain-core>=1.0,<2"]
 llamaindex = ["llama-index-core>=0.14,<0.15"]
 eval = ["bm25s>=0.2"]
@@ -100,3 +100,7 @@ ignore = ["RUF001", "RUF002", "RUF003"]
 strict = true
 files = ["src/deboil"]
 exclude = ["src/deboil/adapters/"]
+
+[[tool.mypy.overrides]]
+module = ["rjieba"]
+ignore_missing_imports = true

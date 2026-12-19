@@ -103,6 +103,7 @@ class Deboil:
                 self.config.cover_threshold,
                 self.rules,
                 self._allow_phrases(),
+                self.config.chinese_tokens,
             )
             for section in sections
         ]
