@@ -20,6 +20,10 @@ All notable changes are listed here. Versions follow [Semantic Versioning](https
   section scores alone. `deboil search --templates` uses 1.0, so the template only
   steers the choice of document (ContractNLI top-8 recall 0.448 → 0.503, CUAD
   0.068 → 0.096, right document 0.774 → 0.762).
+- Document names as a fallback (`match_document_names`, on with document scores):
+  a question word that occurs in no section and in exactly one document name
+  points to that document. ContractNLI right document 0.762 → 0.914; never fires
+  on CUAD or MAUD.
 - The automatic threshold is used only when the collection has a clear copied
   template (`min_prominence`, `--min-prominence`); otherwise nothing is hidden.
 - `Deboil.for_templates()` and `--templates` for collections built from one

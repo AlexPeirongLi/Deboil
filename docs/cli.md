@@ -36,7 +36,9 @@ their own score plus VALUE times the score of their whole input document, both
 relative to the best match, so the sections of the best-matching document come
 first. `0` ranks sections on their own. Use it when each answer sits in one file;
 when answers span several files it hurts. With `--templates`, the template is
-turned down only for the file scores; sections are ranked on their full wording. With `--compare` both columns use it.
+turned down only for the file scores; sections are ranked on their full wording.
+A question word that appears in no section but in exactly one file name also
+points to that file. With `--compare` both columns use it.
 
 `--templates`: the documents share a template (NDAs, leases, forms), so the most
 common repeat is always treated as boilerplate. This helps pick the right

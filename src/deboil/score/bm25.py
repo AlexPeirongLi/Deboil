@@ -16,7 +16,13 @@ are scored too (same formula, IDF over documents) and a section's score becomes
 so the sections of the best-matching document rise to the top. ``section_weight``
 sets the boilerplate weight for the section scores alone: with ``weight=0.2`` and
 ``section_weight=1.0`` the template is turned down to choose the document, while
-passages inside it are ranked on their full wording. In collections of
+passages inside it are ranked on their full wording.
+
+Document names count as well, but only as a fallback: a question word that occurs
+in no section and in exactly one document name ("the NDA between DoiT and ICN"
+for ``DoiT-ICN-NonDisclosure-Agreement.txt``) adds 1 to that document's relative
+score, as much as the best text match. Words found in the text never use the
+names, so collections whose names repeat words of the text are unaffected. In collections of
 near-identical documents this is what finds the right document: the few words that
 tell documents apart (names, places, products) are rare per document but spread
 over many sections.
@@ -25,6 +31,7 @@ over many sections.
 from __future__ import annotations
 
 import math
+import re
 from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -54,6 +61,18 @@ class Hit:
 def query_tokens(query: str, chinese: ChineseTokens = "bigrams") -> list[str]:
     """Tokenize a question the same way as sections. Questions are never masked."""
     return [term.text for term in scoring_terms(normalise(query).lowered, chinese)]
+
+
+def name_tokens(name: str, chinese: ChineseTokens = "bigrams") -> list[str]:
+    """Words of a document name: path and extension dropped, split at separators,
+    and CamelCase words split as well (``MutualNDA_DoiT.txt`` gives mutualnda,
+    doit, mutual, nda, doi, t)."""
+    stem = re.split(r"[\\/]", name)[-1]
+    stem = re.sub(r"\.[A-Za-z0-9]{1,5}$", "", stem)
+    words = re.sub(r"[_\-.]+", " ", stem)
+    camel_split = re.sub(r"(?<=[a-z])(?=[A-Z])", " ", words)
+    tokens = query_tokens(words, chinese) + query_tokens(camel_split, chinese)
+    return list(dict.fromkeys(tokens))
 
 
 def lucene_idf(document_frequency: int, total: int) -> float:
@@ -97,6 +116,7 @@ class SoftBM25:
         length: LengthMode = "plain",
         document_weight: float = 2.0,
         section_weight: float | None = None,
+        match_document_names: bool = True,
     ) -> None:
         if not 0 <= weight <= 1:
             raise DeboilError(f"weight must be in [0, 1], got {weight!r}")
@@ -111,6 +131,7 @@ class SoftBM25:
         self.model = model
         self.weight = weight
         self.section_weight = weight if section_weight is None else section_weight
+        self.match_document_names = match_document_names
         self.k1 = k1
         self.b = b
         self.length = length
@@ -127,6 +148,7 @@ class SoftBM25:
         self._document_postings: _Postings | None = None
         self._section_documents = numpy.zeros(0, dtype=numpy.int32)
         self.document_count = 0
+        self._name_owners: dict[str, int] = {}
 
     def index(
         self,
@@ -188,6 +210,7 @@ class SoftBM25:
         self._document_postings = None
         self._section_documents = numpy.zeros(0, dtype=numpy.int32)
         self.document_count = 0
+        self._name_owners = {}
         if documents is not None:
             numbers: dict[str, int] = {}
             section_documents = [numbers.setdefault(name, len(numbers)) for name in documents]
@@ -202,11 +225,21 @@ class SoftBM25:
                 document_lengths[number] += section_length
             self._document_postings = self._postings(document_counts, document_lengths)
             self._section_documents = numpy.asarray(section_documents, dtype=numpy.int32)
+            self._name_owners = self._unique_name_words(numbers)
             self.document_count = len(numbers)
         self.section_count = total
         self.ids = list(ids) if ids is not None else None
         self.model_fingerprint = self.model.fingerprint()
         return self
+
+    def _unique_name_words(self, numbers: dict[str, int]) -> dict[str, int]:
+        """Words that appear in exactly one document name and in no section."""
+        owners: dict[str, set[int]] = {}
+        for name, number in numbers.items():
+            for token in name_tokens(name, self.model.config.chinese_tokens):
+                if token not in self.vocabulary:
+                    owners.setdefault(token, set()).add(number)
+        return {token: min(found) for token, found in owners.items() if len(found) == 1}
 
     def _postings(self, counts: Sequence[dict[str, float]], lengths: Sequence[int]) -> _Postings:
         """BM25 term scores for each unit (section or document), stored per token."""
@@ -246,11 +279,8 @@ class SoftBM25:
         """
         if self._indptr is None:
             raise NotFittedError("call index() first")
-        rows = [
-            row
-            for token in query_tokens(query, self.model.config.chinese_tokens)
-            if (row := self.vocabulary.get(token)) is not None
-        ]
+        tokens = query_tokens(query, self.model.config.chinese_tokens)
+        rows = [row for token in tokens if (row := self.vocabulary.get(token)) is not None]
         sections = _Postings(self._indptr, self._indices, self._data, self.section_count)
         totals = sections.score(rows)
         if self._document_postings is None or self.document_weight == 0:
@@ -262,6 +292,11 @@ class SoftBM25:
             totals /= best_section
         if best_document > 0:
             document_totals /= best_document
+        if self.match_document_names:
+            for token in set(tokens):
+                owner = self._name_owners.get(token)
+                if owner is not None:
+                    document_totals[owner] += 1
         blended = (
             totals + numpy.float32(self.document_weight) * document_totals[self._section_documents]
         )

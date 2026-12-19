@@ -4,7 +4,7 @@ import numpy
 import pytest
 
 from deboil import Deboil, DeboilError, NotFittedError, SoftBM25
-from deboil.score.bm25 import lucene_idf, query_tokens
+from deboil.score.bm25 import lucene_idf, name_tokens, query_tokens
 from tests.data import toy_chinese, toy_portuguese
 
 
@@ -201,3 +201,54 @@ def test_query_with_no_known_words_scores_zero_with_documents(chinese_model):
     sections = toy_chinese.sections
     engine = SoftBM25(chinese_model).index(sections, documents=["a", "b"] * 20)
     assert not engine.get_scores("xyzzy").any()
+
+
+def unnamed_contracts():
+    clauses = [
+        "This agreement is made between the company and the supplier.",
+        "Either party may end this agreement by giving thirty days written notice.",
+        "The receiving party shall keep all confidential information secret.",
+    ]
+    names = [
+        "Acme-NDA.txt",
+        "Brightwater-NDA.txt",
+        "contracts/CalderSupplyNDA.md",
+        "Dunmore-NDA.txt",
+    ]
+    sections = [clause for _ in names for clause in clauses]
+    documents = [name for name in names for _ in clauses]
+    return sections, documents
+
+
+def test_document_names_help_when_the_text_has_no_names():
+    sections, documents = unnamed_contracts()
+    model = Deboil(min_prominence=None).fit(sections)
+    engine = SoftBM25(model, weight=1.0).index(sections, documents=documents)
+    for query, expected in [
+        ("how much notice ends the Dunmore agreement", "Dunmore-NDA.txt"),
+        ("how much notice ends the Calder agreement", "contracts/CalderSupplyNDA.md"),
+    ]:
+        best = engine.search(query, 1)[0]
+        assert documents[best.position] == expected
+        assert "notice" in sections[best.position]
+    off = SoftBM25(model, weight=1.0, match_document_names=False).index(
+        sections, documents=documents
+    )
+    best = off.search("how much notice ends the Dunmore agreement", 1)[0]
+    assert documents[best.position] == "Acme-NDA.txt"
+
+
+def test_document_names_are_ignored_for_words_in_the_text():
+    sections, documents = unnamed_contracts()
+    model = Deboil(min_prominence=None).fit(sections)
+    engine = SoftBM25(model, weight=1.0).index(sections, documents=documents)
+    with_names = engine.get_scores("how much notice ends the supplier agreement")
+    engine.match_document_names = False
+    numpy.testing.assert_array_equal(
+        with_names, engine.get_scores("how much notice ends the supplier agreement")
+    )
+
+
+def test_name_tokens_split_paths_extensions_and_camel_case():
+    assert name_tokens("contracts/DoiT-ICN_NDA.txt") == ["doit", "icn", "nda", "doi", "t"]
+    assert name_tokens("C:\\files\\Acme Supply 2017.md") == ["acme", "supply", "2017"]
