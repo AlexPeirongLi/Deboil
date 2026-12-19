@@ -7,7 +7,7 @@ Dec 18, 2026 · @Alex
 Build **deboil**: a free Python library and command-line tool (Apache-2.0) that finds wording repeated across many sections of one document collection and stops it from confusing RAG search and clustering. The LLM always gets the original text. Launch: Monday 1 Feb 2027, 00:00 UTC.
 
 - **Problem:** repeated legal or template wording makes unrelated sections look similar, and it makes clauses long, so BM25 gives them a lower score.
-- **Fix:** soft mode for search (boilerplate words count 0.2; content-only section length is an option, not the default); hard mode for clustering, trees and embeddings (boilerplate removed).
+- **Fix:** soft mode for search (boilerplate words count 0.2; content-only section length is an option, not the default); hard mode (boilerplate removed) is an option for clustering and trees. Embeddings for search use the original text: hard text cut dense recall@8 by 40% on LegalBench-RAG-mini (see "General boilerplate" under Evidence so far).
 - **Evidence so far (toy data only):** correct clause first in 8/8 instead of 2/8 (Chinese) and 4/8 instead of 0/8 (Portuguese). A 230-line prototype of the API works and found 3 design bugs, now fixed.
 - **Gap:** no RAG library has this feature. The closest published method (SAC) needs an LLM call for each document.
 - **Decision point:** go/no-go on 3 Jan 2027, on STARD and LegalBench-RAG-mini, with significance tests.
@@ -57,6 +57,8 @@ The length fix gave the toy gain but hurt on real data: on LegalBench-RAG-mini, 
 | Rule packs | the example check found 2 real pattern bugs in the first Portuguese pack |
 
 **Prototype** (about 230 lines, follows the planned API): same numbers as above; save and load give identical masks; the model file is byte-identical for the same input. It found 3 design bugs, all fixed: rule packs ran on lowercased text (“GB 50010-2010” was not protected); amounts under `protect` stopped the Portuguese gain (4/8 → 0/8), so amounts must be `atomic`; the hard text left punctuation behind.
+
+**General boilerplate (19 Dec 2026, pre-registered).** Seven ways to help collections without a shared template all failed, three of them with significant harm: page headers and footers (BM25 and embeddings, MMLongBench-Doc and FinanceBench PDFs), spans of 8+ words repeated in at least 1% of documents (STARD, JurisTCU, LegalBench-RAG, FinanceBench), dropping near-duplicate results, embeddings without repeated spans, EU-law clustering without repeated spans (worse in 22 of 23 languages) and a query-time variant that treats what the top 100 results share as boilerplate. Text repeated almost everywhere already gets almost no BM25 weight from IDF; text repeated within a group (running titles, a company's reused 10-K wording, a base regulation) marks the group, so removing it hurts. Embedding hard text cut dense recall@8 on LegalBench-RAG-mini from 0.164 to 0.098 (templates preset, bge-small); deboil BM25 plus embeddings of the original text was the best hybrid (right document first 0.813 → 0.870).
 
 **Limits:** self-written data; one question style; 40 sections per set; settings chosen by us; no dense-retrieval test (Hugging Face is blocked in this workspace). The real proof needs STARD, LegalBench-RAG-mini and JurisTCU.
 
@@ -174,7 +176,7 @@ YAML files with `protect` (never hidden: standard codes, article and law referen
 
 ### Adapters
 
-One embedding wrapper serves every framework: documents are embedded as hard text, questions unchanged.
+One embedding wrapper serves every framework (documents embedded as hard text, questions unchanged). It is kept for experiments only: for search, embed the original text and let deboil change the BM25 side.
 
 | Framework | Classes |
 | --- | --- |
@@ -271,7 +273,7 @@ If neither passes, choose in week 3:
 
 ## Decisions log and open questions
 
-Eighteen design decisions are made; nine questions stay open, each with a proposed default to test in weeks 1–3.
+Nineteen design decisions are made; nine questions stay open, each with a proposed default to test in weeks 1–3.
 
 **Decided:**
 
@@ -288,6 +290,7 @@ Eighteen design decisions are made; nine questions stay open, each with a propos
 | Rule packs match case-preserved text | Prototype bug 1 |
 | Two protection levels: protect and atomic | Prototype bug 2 (amounts) |
 | One embedding wrapper for all adapters | No metadata tricks; works for LangChain, LlamaIndex, RAPTOR |
+| Embeddings for search use the original text; deboil changes only BM25 | Hard text cut dense recall@8 by 40% on LegalBench-RAG-mini; all seven general-boilerplate ideas failed |
 | Preview shows content text | Original text made all penalty hits look identical |
 | Two-stage phrase families | Only method that passed both report tests |
 | Never ship dataset text | Licences |

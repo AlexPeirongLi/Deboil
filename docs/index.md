@@ -10,7 +10,7 @@ deboil finds the wording that repeats across your collection and:
 
 - **turns it down in search** (soft mode): boilerplate words count 0.2 instead
   of 1, so they no longer drown out the words that make a section different;
-- **removes it for clustering and embeddings** (hard mode), so sections group
+- **removes it for clustering** (hard mode, optional), so sections group
   by topic rather than by template.
 
 Your LLM always gets the original text. deboil only changes scoring and grouping.
