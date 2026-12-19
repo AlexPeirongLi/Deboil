@@ -8,6 +8,7 @@ from typing import Any
 from deboil.embed import require, texts_for_embedding
 from deboil.model import Deboil
 from deboil.score import SoftBM25
+from deboil.score.bm25 import LengthMode
 
 try:
     from langchain_core.callbacks import CallbackManagerForRetrieverRun
@@ -34,13 +35,14 @@ class DeboilRetriever(BaseRetriever):
     model: Deboil
     k: int = 4
     weight: float = 0.2
+    length: LengthMode = "plain"
     _index: SoftBM25 = PrivateAttr()
 
     def model_post_init(self, context: Any) -> None:
         texts = [document.page_content for document in self.documents]
         if not self.model.is_fitted:
             self.model.fit(texts)
-        self._index = SoftBM25(self.model, weight=self.weight).index(texts)
+        self._index = SoftBM25(self.model, weight=self.weight, length=self.length).index(texts)
 
     @classmethod
     def from_documents(

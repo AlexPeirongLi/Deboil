@@ -174,3 +174,8 @@ def test_malformed_section_hashes(portuguese_model):
     data["section_hashes"] = "abc"
     with pytest.raises(DeboilError, match="section_hashes"):
         Deboil.from_dict(data)
+
+
+def test_save_reports_unwritable_paths(tmp_path, portuguese_model):
+    with pytest.raises(DeboilError, match="cannot write model file"):
+        portuguese_model.save(tmp_path / "missing" / "model.deboil")

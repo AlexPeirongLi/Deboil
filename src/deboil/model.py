@@ -173,7 +173,10 @@ class Deboil:
 
     def save(self, path: str | Path) -> None:
         """Write the model file (JSON with ``schema_version``)."""
-        Path(path).write_text(self.to_json() + "\n", encoding="utf-8")
+        try:
+            Path(path).write_text(self.to_json() + "\n", encoding="utf-8")
+        except OSError as error:
+            raise DeboilError(f"cannot write model file {str(path)!r}: {error}") from error
 
     @classmethod
     def load(cls, path: str | Path) -> Deboil:

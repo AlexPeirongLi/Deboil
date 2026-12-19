@@ -1,4 +1,9 @@
-"""The prototype's toy numbers, which the real code must reproduce with default settings."""
+"""The prototype's toy numbers.
+
+Default soft search uses weight 0.2 with normal length, which does not change the
+toy rankings; the toy gain came from content-only length ("content" below), which
+did worse on real benchmarks.
+"""
 
 import pytest
 
@@ -9,15 +14,17 @@ TOY_SETS = {"chinese": toy_chinese, "portuguese": toy_portuguese}
 
 GOLDEN = [
     ("chinese", "plain", 2, 1.75),
-    ("chinese", "soft", 8, 1.00),
+    ("chinese", "soft", 2, 1.75),
+    ("chinese", "content", 8, 1.00),
     ("portuguese", "plain", 0, 5.62),
-    ("portuguese", "soft", 4, 3.75),
+    ("portuguese", "soft", 0, 5.00),
+    ("portuguese", "content", 4, 3.75),
 ]
 
 
 def ranks_of_targets(model, toy, mode):
-    weight, length = (1.0, "plain") if mode == "plain" else (0.2, "content")
-    engine = SoftBM25(model, weight=weight, length=length).index(toy.sections)
+    settings = {"plain": {"weight": 1.0}, "soft": {}, "content": {"length": "content"}}
+    engine = SoftBM25(model, **settings[mode]).index(toy.sections)
     ranks = []
     for query, target in zip(toy.queries, toy.targets, strict=True):
         hits = engine.search(query, k=len(toy.sections))

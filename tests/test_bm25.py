@@ -47,14 +47,16 @@ def test_plain_mode_matches_bm25s(portuguese_model):
         numpy.testing.assert_allclose(engine.get_scores(query), expected, rtol=1e-5)
 
 
-def test_soft_mode_turns_boilerplate_down_and_shortens_length():
+def test_soft_mode_turns_boilerplate_down_and_content_length_shortens():
     sections = ["shared tail " + word for word in ["alpha", "beta", "gamma", "delta"]]
     sections += ["unique text one", "unique text two"]
     model = Deboil(min_share=0.5).fit(sections)
     soft = SoftBM25(model).index(sections)
+    content = SoftBM25(model, length="content").index(sections)
     plain = SoftBM25(model, weight=1.0, length="plain").index(sections)
     assert soft.get_scores("shared")[0] < plain.get_scores("shared")[0]
-    assert soft.get_scores("alpha")[0] > plain.get_scores("alpha")[0]
+    assert soft.get_scores("alpha")[0] == pytest.approx(plain.get_scores("alpha")[0])
+    assert content.get_scores("alpha")[0] > plain.get_scores("alpha")[0]
 
 
 def test_idf_comes_from_full_text():
@@ -103,3 +105,11 @@ def test_misuse(chinese_model):
     engine.index(toy_chinese.sections)
     with pytest.raises(DeboilError, match="k must be"):
         engine.search("query", k=0)
+
+
+def test_index_masks_checks_its_input(chinese_model):
+    masks = chinese_model.transform(toy_chinese.sections[:3])
+    with pytest.raises(DeboilError, match="empty"):
+        SoftBM25(chinese_model).index_masks([])
+    with pytest.raises(DeboilError, match="2 ids for 3 sections"):
+        SoftBM25(chinese_model).index_masks(masks, ids=["a", "b"])

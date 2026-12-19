@@ -41,9 +41,10 @@ Chinese is segmented into words with rjieba instead.
 Soft BM25 uses the Lucene formula with two changes:
 
 - a boilerplate occurrence counts 0.2 instead of 1;
-- by default, section length counts only words that are not boilerplate, so a
-  long clause made mostly of standard wording is not penalised for its length
-  (`length="plain"` turns this off).
+- with `length="content"`, section length counts only words that are not
+  boilerplate, so a long clause made mostly of standard wording is not penalised
+  for its length. This helped on small test sets but hurt on LegalBench-RAG, so
+  the default counts every word (`length="plain"`).
 
 IDF comes from the full text. With `weight=1.0, length="plain"` the scores
 are exactly those of plain Lucene BM25 (tested against bm25s).

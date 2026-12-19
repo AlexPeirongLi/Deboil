@@ -8,6 +8,7 @@ from typing import Any
 from deboil.embed import require, texts_for_embedding
 from deboil.model import Deboil
 from deboil.score import SoftBM25
+from deboil.score.bm25 import LengthMode
 
 try:
     from llama_index.core.base.base_retriever import BaseRetriever
@@ -36,6 +37,7 @@ class DeboilRetriever(BaseRetriever):
         model: Deboil | None = None,
         similarity_top_k: int = 4,
         weight: float = 0.2,
+        length: LengthMode = "plain",
         **kwargs: Any,
     ) -> None:
         super().__init__(**kwargs)
@@ -45,7 +47,7 @@ class DeboilRetriever(BaseRetriever):
         if not self.model.is_fitted:
             self.model.fit(texts)
         self.similarity_top_k = similarity_top_k
-        self._index = SoftBM25(self.model, weight=weight).index(texts)
+        self._index = SoftBM25(self.model, weight=weight, length=length).index(texts)
 
     def _retrieve(self, query_bundle: QueryBundle) -> list[NodeWithScore]:
         hits = self._index.search(query_bundle.query_str, self.similarity_top_k)

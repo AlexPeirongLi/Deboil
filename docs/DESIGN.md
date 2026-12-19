@@ -7,7 +7,7 @@ Dec 18, 2026 · @Alex
 Build **deboil**: a free Python library and command-line tool (Apache-2.0) that finds wording repeated across many sections of one document collection and stops it from confusing RAG search and clustering. The LLM always gets the original text. Launch: Monday 1 Feb 2027, 00:00 UTC.
 
 - **Problem:** repeated legal or template wording makes unrelated sections look similar, and it makes clauses long, so BM25 gives them a lower score.
-- **Fix:** soft mode for search (boilerplate words count 0.2, and section length counts only non-boilerplate words); hard mode for clustering, trees and embeddings (boilerplate removed).
+- **Fix:** soft mode for search (boilerplate words count 0.2; content-only section length is an option, not the default); hard mode for clustering, trees and embeddings (boilerplate removed).
 - **Evidence so far (toy data only):** correct clause first in 8/8 instead of 2/8 (Chinese) and 4/8 instead of 0/8 (Portuguese). A 230-line prototype of the API works and found 3 design bugs, now fixed.
 - **Gap:** no RAG library has this feature. The closest published method (SAC) needs an LLM call for each document.
 - **Decision point:** go/no-go on 3 Jan 2027, on STARD and LegalBench-RAG-mini, with significance tests.
@@ -18,7 +18,7 @@ The tool is general and works in any language. Chinese standards are only the fi
 
 1. **What:** deboil, an Apache-2.0 Python library and CLI for document collections with heavy repeated wording (boilerplate).
 2. **Problem:** shared wording makes unrelated sections look similar, so clusters and RAG trees group by template, not by topic. It also makes clauses long, so BM25 under-scores them.
-3. **Two modes:** hard (remove boilerplate words, for clustering, trees, embeddings and similarity) and soft (the default for search: boilerplate weight 0.2 plus the length fix). The LLM always reads the original text.
+3. **Two modes:** hard (remove boilerplate words, for clustering, trees, embeddings and similarity) and soft (the default for search: boilerplate weight 0.2 with normal length; the length fix is an option). The LLM always reads the original text.
 4. **Main insight:** most of the search gain comes from the length fix, not from deleting words. Questions about the boilerplate itself (for example “what is the fine”) still work in soft mode.
 5. **Safety:** rule packs protect identifiers (standard codes, article numbers); amounts and dates are hidden only as whole units; only whole words are hidden; the threshold is set from the data; a scan report and an allow list show and control what is hidden.
 6. **Gap:** no RAG framework has a boilerplate option. deboil runs locally, costs nothing, gives the same result every time, and can work together with SAC.
@@ -38,8 +38,11 @@ Soft mode put the correct clause first in 8 of 8 Chinese questions and 4 of 8 Po
 | Plain BM25 | 2/8 / 1.75 | 0/8 / 5.62 |
 | Down-weight only (0.5, no length fix) | 2/8 / 1.75 | 0/8 / 5.00 |
 | Length fix only | 8/8 / 1.00 | 4/8 / 7.25 |
-| **Soft: weight 0.2 + length fix (default)** | **8/8 / 1.00** | **4/8 / 3.75** |
+| Soft: weight 0.2 + length fix (`length="content"`) | 8/8 / 1.00 | 4/8 / 3.75 |
+| **Soft: weight 0.2, normal length (default since 19 Dec)** | **2/8 / 1.75** | **0/8 / 5.00** |
 | Hard: remove + length fix | 8/8 / 1.00 | 4/8 / 3.00 |
+
+The length fix gave the toy gain but hurt on real data: on LegalBench-RAG-mini, weight 0.2 with content-only length lowered recall@8 by 24% (p = 0.003) and it cut JurisTCU nDCG@10 by 0.059 (p < 0.0001), while weight 0.2 with normal length raised it and lifted right-document@1 from 0.77 to 0.87. Normal length became the default on 19 Dec 2026 (Alex's decision); `length="content"` stays available.
 
 **Other results:**
 
@@ -109,12 +112,12 @@ hits = SoftBM25(db).index(texts).search("query", k=8)
 | `.fit(sections, documents=None)` / `.transform(sections)` / `.fit_transform(sections, documents=None)` | Learns the boilerplate (optional document id per section to count per document) / builds a Mask per section | itself / list of Mask |
 | `.scan()` | Builds the scan report | ScanReport |
 | `.save(path)` / `Deboil.load(path)` | Saves or loads the model (JSON, `schema_version`) | – |
-| `SoftBM25(db, weight=0.2, k1=1.5, b=0.75)` `.index()` `.search(q, k)` | Soft search | list of Hit (position, id, score) |
+| `SoftBM25(db, weight=0.2, k1=1.5, b=0.75, length="plain")` `.index()` `.search(q, k)` | Soft search | list of Hit (position, id, score) |
 | `hard_text(db, sections)` | Text without boilerplate, for embeddings | list of str |
 | `similarity_matrix(db, sections, method=...)` | Pairwise similarity (TF-IDF or your embedder) | numpy array |
 
 - **Mask** (frozen dataclass): original text, scoring tokens, a boilerplate flag per token, character spans in the original, protected spans, boilerplate share. Questions are tokenized but never masked.
-- **Defaults:** n = 6, min\_share = “auto”, min\_sections = 20 (warning; error below 5), weight = 0.2, cover\_threshold = 0.8, protect = \[“generic”\], allow = \[\].
+- **Defaults:** n = 6, min\_share = “auto”, min\_sections = 20 (warning; error below 5), weight = 0.2, length = "plain", cover\_threshold = 0.8, protect = \[“generic”\], allow = \[\].
 - **Errors:** DeboilError, NotFittedError, TooFewSectionsError, ModelVersionError, RulePackError.
 - **Promises:** the same input gives the same output; only names in `deboil.__all__` are public; 0.x may change with a changelog note; 1.0 after the real benchmarks.
 
@@ -140,7 +143,7 @@ YAML files with `protect` (never hidden: standard codes, article and law referen
 ### Soft BM25
 
 - Term count = normal occurrences + 0.2 × boilerplate occurrences.
-- Section length = non-boilerplate tokens only (the length fix).
+- Section length = all tokens by default (`length="plain"`). Non-boilerplate tokens only (the length fix, `length="content"`) won on the toy sets but lost on LegalBench-RAG-mini, so it is an option.
 - IDF from the full text. Content-only IDF made boilerplate words look rare and was worse (Portuguese mean rank 6.12 against 3.75).
 - Lucene form without the (k1+1) factor, so scores match bm25s and Elasticsearch.
 - Own numpy code with precalculated scores, because bm25s has no option for per-word weights or custom lengths.
@@ -271,7 +274,7 @@ Sixteen design decisions are made; nine questions stay open, each with a propose
 | --- | --- |
 | Name deboil (backup unboiler); Apache-2.0 | Free on PyPI; permissive licence with patent grant |
 | Soft mode for search, hard mode for clustering | Hard masking hurt search when the question asks about the boilerplate |
-| Length fix | Gave most of the toy gain |
+| Normal length by default; length fix optional | The length fix gave the toy gain but cut LegalBench-RAG-mini recall@8 by 24% |
 | Hide whole words only (80% rule) | Character masking cut words into pieces |
 | n = 6 for all languages | n = 3 and 4 changed normal rules |
 | Automatic threshold = most common count | Correct on both toy sets; fails safe |

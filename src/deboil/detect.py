@@ -96,8 +96,8 @@ def detect(
         threshold, reason = choose_threshold(frequency, len(texts), min_share)
     else:
         frequency = document_frequency(texts, documents, length)
-        count = len(set(documents))
-        threshold, reason = choose_threshold(frequency, count, min_share, "documents")
+        document_count = len(set(documents))
+        threshold, reason = choose_threshold(frequency, document_count, min_share, "documents")
     boilerplate = tuple(sorted(run for run, count in frequency.items() if count >= threshold))
     return Detection(threshold, reason, boilerplate)
 

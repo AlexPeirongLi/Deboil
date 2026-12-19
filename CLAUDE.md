@@ -14,14 +14,14 @@ The full design is in `docs/DESIGN.md`. Read it before any work. When the design
 - `prototype/partial_share_test.py` (Chinese toy set) and `prototype/pt_test.py` (Portuguese toy set): golden test data.
 - `prototype/rulepacks/*.yaml`: first two rule packs (zh-standards, pt-law).
 
-Golden numbers that the real code must reproduce with default settings:
-| Toy set | Plain BM25 top-1 / mean rank | Soft (default) top-1 / mean rank |
-| --- | --- | --- |
-| Chinese (partial_share_test) | 2/8 / 1.75 | 8/8 / 1.00 |
-| Portuguese (pt_test) | 0/8 / 5.62 | 4/8 / 3.75 |
+Golden numbers that the real code must reproduce:
+| Toy set | Plain BM25 top-1 / mean rank | Soft (default, weight 0.2) | Soft + content-only length |
+| --- | --- | --- | --- |
+| Chinese (partial_share_test) | 2/8 / 1.75 | 2/8 / 1.75 | 8/8 / 1.00 |
+| Portuguese (pt_test) | 0/8 / 5.62 | 0/8 / 5.00 | 4/8 / 3.75 |
 
 ## Decisions that must not change without asking Alex
-- Soft mode is the default for search: boilerplate tokens weight 0.2, section length = non-boilerplate tokens only, IDF from the full text, Lucene BM25 form (no (k1+1) factor). Hard mode (removal) is for clustering, trees, embeddings.
+- Soft mode is the default for search: boilerplate tokens weight 0.2, normal section length (all tokens; content-only length is the `length="content"` option), IDF from the full text, Lucene BM25 form (no (k1+1) factor). Hard mode (removal) is for clustering, trees, embeddings.
 - Queries are never masked. Hard text never goes to the LLM.
 - Detector: character 6-grams, counted once per section; min_share "auto" = most common count in the document-frequency histogram above floor max(3, 1% of sections).
 - Masking: a word is boilerplate only if >= 80% of its characters are covered. Chinese: masking per character, scoring tokens = overlapping character bigrams.

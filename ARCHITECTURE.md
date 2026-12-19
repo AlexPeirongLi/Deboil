@@ -54,7 +54,7 @@ section ──► normalise ─► hide_characters ─► Mask ─┬─► Soft
 
 - **`score/bm25.py`**: `SoftBM25.index_masks` counts each token
   (`1` normally, `weight` if boilerplate), measures section length
-  (content tokens only, or all tokens with `length="plain"`), and precomputes
+  (all tokens by default, or content tokens only with `length="content"`), and precomputes
   Lucene BM25 scores. They are stored as compressed sparse rows: for token
   `t`, the sections and scores are `indices[indptr[t]:indptr[t+1]]` and
   `data[...]`. A query adds up the rows of its tokens. The query is never masked.

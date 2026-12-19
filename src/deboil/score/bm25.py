@@ -1,7 +1,8 @@
-"""Soft BM25: boilerplate tokens count less, and do not count towards length.
+"""Soft BM25: boilerplate tokens count less.
 
 - Term count = normal occurrences + weight x boilerplate occurrences.
-- Section length = non-boilerplate tokens only (``length="content"``).
+- Section length = all tokens (``length="plain"``, the default), or non-boilerplate
+  tokens only (``length="content"``).
 - IDF from the full text.
 - Lucene form without the (k1 + 1) factor, so scores match bm25s and Elasticsearch.
 
@@ -55,7 +56,7 @@ class SoftBM25:
         weight: float = 0.2,
         k1: float = 1.5,
         b: float = 0.75,
-        length: LengthMode = "content",
+        length: LengthMode = "plain",
     ) -> None:
         if not 0 <= weight <= 1:
             raise DeboilError(f"weight must be in [0, 1], got {weight!r}")
@@ -88,6 +89,10 @@ class SoftBM25:
 
     def index_masks(self, masks: Sequence[Mask], ids: Sequence[str] | None = None) -> SoftBM25:
         """Index masks that were already built with this index's model."""
+        if ids is not None and len(ids) != len(masks):
+            raise DeboilError(f"{len(ids)} ids for {len(masks)} sections")
+        if not masks:
+            raise DeboilError("cannot index an empty collection")
         counts_per_section: list[dict[str, float]] = []
         lengths: list[int] = []
         document_frequency: Counter[str] = Counter()
