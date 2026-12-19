@@ -30,8 +30,8 @@ clean = [mask.hard_text() for mask in masks]   # for clustering and embeddings o
 ## Command line
 
 ```bash
-deboil scan examples/leases --split heading               # what repeats, and where
-deboil search examples/leases "what happens if the tenant keeps a pet without permission" --split heading --compare
+deboil scan examples/leases --split heading --max-flagged-share off   # what repeats, and where
+deboil search examples/leases "what happens if the tenant keeps a pet without permission" --split heading --max-flagged-share off --compare
 deboil fit corpus/ --model corpus.deboil                  # save the model
 deboil clean corpus/ --model corpus.deboil --out clean.jsonl
 deboil scan corpus/ --fail-above 0.4                      # exit code 3 in CI if too much boilerplate
@@ -40,7 +40,8 @@ deboil scan corpus/ --format html --out report.html       # one offline HTML pag
 
 `examples/leases` holds 28 made-up rental agreements (308 sections) whose clauses
 share one long breach paragraph. Plain BM25 answers the pet question with breach
-paragraphs; deboil returns the pet clauses. `scripts/make_leases.py` regenerates them.
+paragraphs; deboil returns the pet clauses. The leases are mostly template text, so the
+demo turns off the default cap on flagged tokens. `scripts/make_leases.py` regenerates them.
 
 Input is a folder of `.txt`/`.md` files, a `.jsonl` file (`--text-field`) or a `.csv`
 file (`--column`). `--split paragraph | heading | article | regex:PATTERN` cuts

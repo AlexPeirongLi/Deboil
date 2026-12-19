@@ -15,7 +15,7 @@ def boilerplate_of(text, length=6):
 
 
 def test_protected_codes_stay_visible_and_boilerplate_goes():
-    model = Deboil(protect=["zh-standards"]).fit(toy_chinese.sections)
+    model = Deboil(max_flagged_share=None, protect=["zh-standards"]).fit(toy_chinese.sections)
     mask = model.transform([PENALTY_PROBE])[0]
     protected = [PENALTY_PROBE[start:end] for start, end in mask.protected_spans]
     assert protected == ["GB 50010-2010", "第6.2.3条"]

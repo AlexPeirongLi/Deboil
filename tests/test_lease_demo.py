@@ -21,7 +21,7 @@ def test_generator_matches_the_committed_leases(tmp_path):
 
 
 def test_soft_search_finds_the_pet_clauses():
-    model = Deboil()
+    model = Deboil(max_flagged_share=None)
     sections = split_documents(read_documents(ROOT / "examples" / "leases"), "heading", model.rules)
     texts = [section.text for section in sections]
     model.fit(texts)

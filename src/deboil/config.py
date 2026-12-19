@@ -26,6 +26,8 @@ class Config:
         allow: phrases that are never hidden.
         chinese_tokens: "bigrams" (overlapping character pairs) or "words"
             (rjieba segmentation, needs the ``cjk`` extra).
+        max_flagged_share: with min_share "auto", raise the threshold until at
+            most this share of tokens is boilerplate; None turns the cap off.
     """
 
     ngram_length: int = 6
@@ -35,6 +37,7 @@ class Config:
     protect: list[str] = field(default_factory=lambda: ["generic"])
     allow: list[str] = field(default_factory=list)
     chinese_tokens: ChineseTokens = "bigrams"
+    max_flagged_share: float | None = 0.25
 
     def __post_init__(self) -> None:
         self.validate()
@@ -54,6 +57,12 @@ class Config:
         if self.chinese_tokens not in ("bigrams", "words"):
             raise DeboilError(
                 f'chinese_tokens must be "bigrams" or "words", got {self.chinese_tokens!r}'
+            )
+        if self.max_flagged_share is not None and not (
+            isinstance(self.max_flagged_share, int | float) and 0 < self.max_flagged_share <= 1
+        ):
+            raise DeboilError(
+                f"max_flagged_share must be None or in (0, 1], got {self.max_flagged_share!r}"
             )
         if isinstance(self.protect, str) or isinstance(self.allow, str):
             raise DeboilError("protect and allow must be lists of strings, not a single string")

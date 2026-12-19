@@ -12,8 +12,8 @@ from __future__ import annotations
 
 import math
 from collections import Counter
-from collections.abc import Iterable, Sequence
-from dataclasses import dataclass
+from collections.abc import Callable, Iterable, Sequence
+from dataclasses import dataclass, field
 
 from deboil.config import MinShare
 
@@ -25,6 +25,8 @@ class Detection:
     threshold: int
     reason: str
     boilerplate: tuple[str, ...]
+    # Set when the flagged-share cap raised the threshold: (old threshold, old share, new share).
+    capped: tuple[int, float, float] | None = field(default=None, compare=False)
 
 
 def character_ngrams(text: str, length: int) -> set[str]:
@@ -84,12 +86,18 @@ def detect(
     length: int,
     min_share: MinShare,
     documents: Sequence[str] | None = None,
+    flagged_share: Callable[[frozenset[str]], float] | None = None,
+    max_flagged_share: float | None = None,
 ) -> Detection:
     """Find the boilerplate runs of a collection of normalised, lowercased texts.
 
     With ``documents`` (one document id per text), a run counts once per document
     instead of once per section, so wording repeated inside one long document does
     not count as boilerplate.
+
+    With ``min_share`` "auto", ``flagged_share`` (the share of tokens a set of runs
+    would flag) and ``max_flagged_share``, the automatic threshold is raised to the
+    smallest count whose runs flag at most that share of tokens.
     """
     if documents is None:
         frequency = section_frequency(texts, length)
@@ -98,8 +106,55 @@ def detect(
         frequency = document_frequency(texts, documents, length)
         document_count = len(set(documents))
         threshold, reason = choose_threshold(frequency, document_count, min_share, "documents")
+    capped = None
+    if min_share == "auto" and flagged_share is not None and max_flagged_share is not None:
+        threshold, reason, capped = cap_threshold(
+            frequency, threshold, reason, flagged_share, max_flagged_share
+        )
     boilerplate = tuple(sorted(run for run, count in frequency.items() if count >= threshold))
-    return Detection(threshold, reason, boilerplate)
+    return Detection(threshold, reason, boilerplate, capped)
+
+
+def cap_threshold(
+    frequency: Counter[str],
+    threshold: int,
+    reason: str,
+    flagged_share: Callable[[frozenset[str]], float],
+    limit: float,
+) -> tuple[int, str, tuple[int, float, float] | None]:
+    """Raise ``threshold`` until the runs it keeps flag at most ``limit`` of tokens.
+
+    Tries the distinct counts at or above ``threshold`` with a binary search; a
+    higher threshold keeps fewer runs, so the flagged share only goes down.
+    """
+
+    def share_at(count: int) -> float:
+        return flagged_share(frozenset(run for run, value in frequency.items() if value >= count))
+
+    first_share = share_at(threshold)
+    if first_share <= limit:
+        return threshold, reason, None
+    candidates = sorted({value for value in frequency.values() if value > threshold})
+    low, high = 0, len(candidates)  # candidates[high] is the first known to pass
+    shares: dict[int, float] = {}
+    while low < high:
+        middle = (low + high) // 2
+        shares[middle] = share_at(candidates[middle])
+        if shares[middle] <= limit:
+            high = middle
+        else:
+            low = middle + 1
+    if high == len(candidates):
+        new_threshold = (candidates[-1] if candidates else threshold) + 1
+        new_share = 0.0
+    else:
+        new_threshold = candidates[high]
+        new_share = shares[high]
+    new_reason = (
+        f"capped: {reason.removeprefix('auto: ')} flagged {first_share:.0%} of tokens, above "
+        f"the {limit:.0%} limit; raised to {new_threshold} ({new_share:.0%} flagged)"
+    )
+    return new_threshold, new_reason, (threshold, first_share, new_share)
 
 
 def covered_characters(

@@ -1,5 +1,6 @@
 import random
 import time
+import warnings
 
 import pytest
 
@@ -21,6 +22,8 @@ def test_ten_thousand_sections_fit_and_index_in_under_ten_seconds():
         for number in range(10_000)
     ]
     started = time.perf_counter()
-    model = Deboil().fit(sections)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")  # the default cap may raise the threshold here
+        model = Deboil().fit(sections)
     SoftBM25(model).index(sections)
     assert time.perf_counter() - started < 10

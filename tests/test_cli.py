@@ -41,8 +41,16 @@ def test_scan_json_to_file_and_redact(portuguese, tmp_path):
 
 
 def test_scan_json_to_stdout(portuguese):
-    result = run("scan", portuguese, "--format", "json")
+    result = run("scan", portuguese, "--format", "json", "--max-flagged-share", "off")
     assert json.loads(result.stdout)["threshold"] == 8
+
+
+def test_scan_caps_the_flagged_share_by_default(portuguese):
+    result = run("scan", portuguese, "--format", "json")
+    assert result.exit_code == 0, result.output
+    assert "raised to 9" in result.output
+    assert json.loads(result.stdout)["threshold_reason"].startswith("capped:")
+    assert run("scan", portuguese, "--max-flagged-share", "most").exit_code == 1
 
 
 def test_scan_fail_above_exits_with_three(portuguese):
@@ -64,7 +72,7 @@ def test_errors_exit_with_one(tmp_path):
 
 def test_fit_then_reuse_model(portuguese, tmp_path):
     model = tmp_path / "model.deboil"
-    assert run("fit", portuguese, "--model", model).exit_code == 0
+    assert run("fit", portuguese, "--model", model, "--max-flagged-share", "off").exit_code == 0
     assert Deboil.load(model).threshold == 8
     result = run("scan", portuguese, "--model", model, "--format", "json")
     assert json.loads(result.stdout)["threshold"] == 8
@@ -72,7 +80,7 @@ def test_fit_then_reuse_model(portuguese, tmp_path):
 
 def test_clean_to_jsonl(portuguese, tmp_path):
     out = tmp_path / "clean.jsonl"
-    assert run("clean", portuguese, "--out", out).exit_code == 0
+    assert run("clean", portuguese, "--out", out, "--max-flagged-share", "off").exit_code == 0
     rows = [json.loads(line) for line in out.read_text(encoding="utf-8").splitlines()]
     assert len(rows) == 40
     penalty = rows[32]
