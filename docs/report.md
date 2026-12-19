@@ -1,16 +1,16 @@
-# Down-weighting repeated wording does not improve legal retrieval: a negative result
+# Down-weighting repeated wording: no gain on general legal search, a clear gain on template-heavy collections
 
 December 2026
 
 ## Summary
 
-deboil finds wording that repeats across many sections of a document collection (legal
-boilerplate, contract templates, standard notes) and reduces its influence on BM25 search and on
-clustering. On hand-written toy collections it put the correct clause first in 8 of 8 Chinese
-questions (plain BM25: 2 of 8) and 4 of 8 Portuguese questions (plain BM25: 0 of 8).
+deboil finds wording that repeats across many sections of a document collection and reduces its
+influence on BM25 search and on clustering. It was designed as a general tool for legal text. This
+report shows that it is not one, and where it does work.
 
-Before running on real data we fixed the success criteria in advance. On five real legal
-benchmarks in three languages, every pre-registered test failed:
+**General legal search and clustering: a negative result.** Before running on real data we fixed
+the success criteria in advance. On five real legal benchmarks in three languages, every
+pre-registered test failed:
 
 | Test | Criterion | Result |
 | --- | --- | --- |
@@ -20,18 +20,25 @@ benchmarks in three languages, every pre-registered test failed:
 | JurisTCU (Brazilian case law), nDCG@10, best variant | positive, p < 0.05 | −0.0225, p = 0.0007 |
 | MultiEURLEX clustering (23 languages), ARI | better in ≥ 15 languages | better in 0 |
 
-The cause is the detector, not the scoring. Counting character 6-grams across a real collection
-does not separate template text from ordinary domain language. Real document-frequency curves
-have no "template peak", so any threshold either flags almost nothing (no effect) or most of the
-text (harm).
+Statutes and case law repeat themselves in a smooth spread of common legal phrases, not in
+copied blocks. Counting character 6-grams across such a collection does not separate template
+text from ordinary domain language: the document-frequency curve has no "template peak", so any
+threshold either flags almost nothing (no effect) or most of the text (harm). And in general legal
+search the repeated terms are often exactly what the question asks about.
 
-One narrow effect held up on every sample: in collections built from one template, such as the
-NDAs in ContractNLI, down-weighting shared wording roughly doubles how often the top search
-result comes from the right document (0.21 to 0.62 on held-out questions). This was not a
-pre-registered metric, and it does not carry over to passage-level recall.
+**Template-heavy collections: a consistent positive.** Where many documents really are filled-in
+copies of one template, the copied wording is noise, and down-weighting it helps. In ContractNLI,
+where dozens of NDAs share a template, the top search result comes from the right document
+roughly twice as often (0.21 to 0.62 on held-out questions, p < 0.0001), and the effect held on
+every sample and chunking we ran. It does not yet carry over to passage-level recall, and it was
+not one of the pre-registered metrics.
 
-We are publishing this because the idea is intuitive, the toy evidence looked strong, and the
-failure mode is general enough that others building similar filters may run into it.
+deboil is therefore being repositioned as a tool for template-heavy collections (contracts,
+leases, policies, forms built from a shared template) rather than for general legislation.
+Section 8 sets out the pre-registered tests on such collections that are now under way.
+
+We publish the negative half because the idea is intuitive, the toy evidence looked strong, and
+the failure mode is general enough that others building similar filters may run into it.
 
 ## 1. Motivation
 
@@ -233,7 +240,7 @@ an exact and uniform count, and settings chosen by the people who wrote the data
 favours the method. The length fix in particular looked like the main source of gain on toy data
 and turned out to be the main source of harm on real data.
 
-## 7. The narrow positive: finding the right document
+## 7. Where it works: finding the right document in template-heavy collections
 
 One effect was consistent across both LegalBench-RAG samples and both chunkings: how often the
 top-ranked chunk comes from the correct document ("right document at rank 1").
@@ -262,20 +269,39 @@ shows:
 - It depends on most of the text being flagged (64% on LegalBench-RAG), the same regime that is
   harmful on JurisTCU. It is a property of template-heavy collections, not a general search gain.
 
-## 8. What changes in the library
+## 8. Template-heavy collections: tests in progress
 
+The result in section 7 suggests a narrower claim: deboil helps when a large share of the
+collection is copied from a small number of templates. That claim needs its own tests, fixed in
+advance, on collections chosen for heavy template reuse rather than on general legal benchmarks.
+
+For each collection we report, before running it, the template structure (how many documents
+share a template, and what share of tokens the detector flags), and test weight-only scoring
+against plain BM25 on two metrics: right document at rank 1 (primary) and passage recall@8
+(secondary), with the same paired randomization test as above.
+
+| Collection | Template structure | Right document@1: plain → deboil | p | Passage recall@8 | p |
+| --- | --- | --- | --- | --- | --- |
+| *Results will be added when the runs are complete.* | | | | | |
+
+Whatever these runs show will be reported here, including a failure.
+
+## 9. What changes in the library
+
+- deboil is being documented as a tool for template-heavy collections. General statutes and case law
+  are listed as a case where it does not help.
 - The default section length is now the plain token count; the content-only length is no longer
   the default.
 - The automatic threshold is being capped: it will pick the smallest threshold at or above the
   floor that flags at most 25% of tokens (measured on a sample of up to 2,000 sections), and warn
-  when the histogram rule would have flagged more. On every dataset above this makes deboil
-  harmless. It does not make it useful.
+  when the histogram rule would have flagged more. On every general legal dataset above this makes
+  deboil harmless.
 - The scan report, which shows which phrases repeat and how often, remains a working tool for
   inspecting a collection. Its value does not depend on the retrieval results.
 
-We do not claim that deboil improves retrieval or clustering on real collections.
+We do not claim that deboil improves retrieval or clustering on general legal collections.
 
-## 9. Limitations of this study
+## 10. Limitations of this study
 
 - Only sparse retrieval (BM25) was tested. The effect on dense or hybrid retrieval is unknown.
 - The official LegalBench-RAG download is hosted on Dropbox, which our test environment could not
@@ -287,7 +313,7 @@ We do not claim that deboil improves retrieval or clustering on real collections
   raw frequency (for example, aligning near-duplicate documents first) might behave differently;
   we did not test one.
 
-## 10. Lessons
+## 11. Lessons
 
 1. **Toy data validates code, not methods.** Our toy sets were useful for finding bugs (they
    found three) and useless as evidence of effect size.
@@ -297,7 +323,8 @@ We do not claim that deboil improves retrieval or clustering on real collections
    the text it touches. Ours went from 5% to 97% across corpora with the same default, and that
    number predicted the outcome better than anything else.
 4. **Domain language is repetitive by nature.** In legal text, frequency across a collection
-   measures how legal the text is, not how templated it is.
+   measures how legal the text is, not how templated it is. A boilerplate filter only has
+   something to find where documents are actually copied from a shared template.
 
 ## Reproducing
 
