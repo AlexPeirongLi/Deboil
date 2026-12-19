@@ -323,8 +323,9 @@ statistic, so the user has to say so.
 
 - **Safe by default.** With default settings, deboil leaves search equal to plain BM25 unless a
   clear template peak is found, which on every real collection we tested means it stays off.
-- **An explicit switch for template collections.** A documented opt-in (`templates=True`) uses the
-  automatic threshold without the gate or the cap, weight 0.2 and plain length. It is documented
+- **An explicit switch for template collections.** `Deboil.for_templates()` in Python, or
+  `--templates` on the command line, uses the automatic threshold without the gate or the cap,
+  with weight 0.2 and plain length. It is documented
   for one job: many documents built from the same template (NDAs, leases, standard agreements),
   where it helps find the right document, not the right passage.
 - The default section length is the plain token count. Content-only length is no longer used.
