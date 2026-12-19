@@ -5,8 +5,8 @@
 Collections built from copied templates (contracts from one model agreement,
 leases, policies, standard forms) make keyword search and clustering treat
 unrelated sections as near-duplicates. deboil finds the copied template wording
-and turns it down in BM25 scoring, or removes it for clustering and embeddings.
-Your LLM still gets the original text.
+and turns it down in BM25 scoring. Your LLM and your embedding model still get
+the original text.
 
 deboil is for heavily templated collections. It first checks that a collection
 really contains a copied template; if it doesn't (most legislation, for example,
@@ -63,7 +63,7 @@ model = Deboil().fit(sections)                 # learn the boilerplate once
 # model = Deboil.for_templates().fit(sections) # documents built from one template
 hits = SoftBM25(model).index(sections, documents=file_names).search("question", k=8)
 masks = model.transform(sections)              # one Mask per section
-clean = [mask.hard_text() for mask in masks]   # for clustering and embeddings only
+clean = [mask.hard_text() for mask in masks]   # text without boilerplate, e.g. for a scan or clustering
 ```
 
 ## Command line
@@ -88,15 +88,17 @@ documents into sections; `article` uses the rule packs' patterns (第X条, Artig
 ## LangChain and LlamaIndex
 
 ```python
-from deboil.adapters.langchain import DeboilEmbeddings, DeboilRetriever   # pip install "deboil[langchain]"
+from deboil.adapters.langchain import DeboilRetriever   # pip install "deboil[langchain]"
 
 retriever = DeboilRetriever.from_documents(documents, k=8)  # soft BM25, returns original documents
-embeddings = DeboilEmbeddings(OpenAIEmbeddings(), retriever.model)  # documents as hard text
 ```
 
-`deboil.adapters.llamaindex` has `DeboilRetriever`, `DeboilEmbedding` and
-`DeboilNodeTransform` (`pip install "deboil[llamaindex]"`). Questions are embedded
-unchanged, and the LLM always gets the original text.
+For hybrid search, pair it with your usual vector store built on the original
+documents. Embedding hard text instead (`DeboilEmbeddings`) made dense retrieval
+clearly worse in our tests: with `for_templates()` on LegalBench-RAG-mini, recall@8
+fell from 0.164 to 0.098. `deboil.adapters.llamaindex` has `DeboilRetriever` and
+`DeboilNodeTransform` (`pip install "deboil[llamaindex]"`). The LLM always gets the
+original text.
 
 ## Rule packs
 

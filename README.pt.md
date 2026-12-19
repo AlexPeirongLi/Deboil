@@ -8,10 +8,10 @@ semelhantes e as cláusulas longas recebem pontuações BM25 demasiado baixas.
 
 O deboil encontra a redação que se repete numa coleção e:
 
-- **reduz o seu peso na pesquisa** (modo soft): as palavras repetidas contam 0,2
-  e o comprimento da secção conta apenas as palavras que não se repetem;
-- **remove-a para agrupamento e embeddings** (modo hard), para que as secções se
-  agrupem por tema e não por modelo de texto.
+- **reduz o seu peso na pesquisa** (modo soft): as palavras repetidas contam 0,2;
+- **pode removê-la para agrupamento** (modo hard, opcional), para que as secções se
+  agrupem por tema e não por modelo de texto. Os embeddings para pesquisa usam o
+  texto original.
 
 O LLM recebe sempre o texto original. O deboil só altera a pontuação e o
 agrupamento.
