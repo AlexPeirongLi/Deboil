@@ -1,0 +1,307 @@
+"""Command-line interface: ``deboil scan | clean | fit | search | allow``.
+
+Exit codes: 0 OK, 1 error, 2 wrong usage, 3 ``--fail-above`` limit passed.
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Annotated
+
+import typer
+import yaml
+from rich.console import Console
+from rich.table import Table
+
+from deboil.errors import DeboilError
+from deboil.io import Section, read_documents, split_documents
+from deboil.mask import Mask
+from deboil.model import Deboil
+from deboil.protect import builtin_pack_names, load_rulepack, load_rulepacks
+from deboil.report import ScanReport, build_scan_report
+from deboil.score import SoftBM25
+
+EXIT_ERROR = 1
+EXIT_LIMIT = 3
+MIN_SECTIONS_WARNING = 20
+
+app = typer.Typer(
+    help="Find repeated boilerplate wording and stop it from confusing search and clustering.",
+    no_args_is_help=True,
+    add_completion=False,
+)
+console = Console()
+errors = Console(stderr=True)
+
+PathArgument = Annotated[Path, typer.Argument(help="Folder of .txt/.md, a .jsonl or a .csv file.")]
+ModelOption = Annotated[
+    Path | None, typer.Option("--model", help="Use a model saved by 'deboil fit'.")
+]
+ProtectOption = Annotated[
+    list[str] | None,
+    typer.Option("--protect", help="Rule pack name or .yaml file; repeat for several."),
+]
+SplitOption = Annotated[
+    str,
+    typer.Option(help="none, paragraph, heading, article or regex:PATTERN."),
+]
+TextFieldOption = Annotated[str, typer.Option(help="Text field in .jsonl input.")]
+ColumnOption = Annotated[str, typer.Option(help="Text column in .csv input.")]
+
+
+def main() -> None:
+    app()
+
+
+def _load(
+    path: Path,
+    model_path: Path | None,
+    protect: list[str] | None,
+    split: str,
+    text_field: str,
+    column: str,
+) -> tuple[Deboil, list[Section]]:
+    if model_path is not None:
+        model = Deboil.load(model_path)
+    else:
+        model = Deboil(protect=protect) if protect else Deboil()
+    documents = read_documents(path, text_field=text_field, column=column)
+    sections = split_documents(documents, split, model.rules)
+    if len(sections) < MIN_SECTIONS_WARNING:
+        errors.print(
+            f"[yellow]warning:[/yellow] only {len(sections)} sections; "
+            f"results are unreliable below {MIN_SECTIONS_WARNING}"
+        )
+    if model_path is None:
+        model.fit([section.text for section in sections])
+    return model, sections
+
+
+def _fail(error: DeboilError) -> typer.Exit:
+    errors.print(f"[red]error:[/red] {error}")
+    return typer.Exit(EXIT_ERROR)
+
+
+@app.command()
+def scan(
+    path: PathArgument,
+    output_format: Annotated[str, typer.Option("--format", help="terminal or json.")] = "terminal",
+    out: Annotated[Path | None, typer.Option(help="Write the report to this file.")] = None,
+    fail_above: Annotated[
+        float | None,
+        typer.Option(help="Exit with code 3 if the mean boilerplate share is above this."),
+    ] = None,
+    redact: Annotated[bool, typer.Option(help="Show only phrases and counts.")] = False,
+    top: Annotated[int, typer.Option(help="Rows to show per table.")] = 10,
+    model_path: ModelOption = None,
+    protect: ProtectOption = None,
+    split: SplitOption = "none",
+    text_field: TextFieldOption = "text",
+    column: ColumnOption = "text",
+) -> None:
+    """Report the boilerplate in a collection."""
+    if output_format not in ("terminal", "json"):
+        raise typer.BadParameter("use terminal or json", param_hint="--format")
+    try:
+        model, sections = _load(path, model_path, protect, split, text_field, column)
+        report = build_scan_report(
+            model, [section.text for section in sections], [section.id for section in sections]
+        )
+    except DeboilError as error:
+        raise _fail(error) from error
+
+    if output_format == "json":
+        text = json.dumps(report.to_dict(redact=redact), ensure_ascii=False, indent=2)
+        if out is None:
+            typer.echo(text)
+        else:
+            out.write_text(text + "\n", encoding="utf-8")
+    else:
+        _print_report(report, top, redact)
+
+    if fail_above is not None and report.mean_share > fail_above:
+        errors.print(
+            f"mean boilerplate share {report.mean_share:.1%} is above the limit {fail_above:.1%}"
+        )
+        raise typer.Exit(EXIT_LIMIT)
+
+
+def _print_report(report: ScanReport, top: int, redact: bool) -> None:
+    console.print(
+        f"[bold]{report.section_count}[/bold] sections, "
+        f"[bold]{report.affected_sections}[/bold] with boilerplate, "
+        f"mean share [bold]{report.mean_share:.1%}[/bold]"
+    )
+    console.print(f"threshold {report.threshold} sections ({report.threshold_reason})")
+    for warning in report.warnings:
+        console.print(f"[yellow]warning:[/yellow] {warning}")
+
+    families = Table(title="Phrase families", show_lines=False)
+    families.add_column("sections", justify="right")
+    families.add_column("phrase")
+    families.add_column("variants", justify="right")
+    for family in report.families[:top]:
+        families.add_row(str(len(family.sections)), family.main, str(len(family.variants)))
+    console.print(families)
+
+    table = Table(title="Sections by boilerplate share")
+    table.add_column("id")
+    table.add_column("share", justify="right")
+    if not redact:
+        table.add_column("content text")
+    for section in report.sections[:top]:
+        row = [section.id, f"{section.boilerplate_share:.0%}"]
+        if not redact:
+            row.append(_shorten(section.hard_text, 60))
+        table.add_row(*row)
+    console.print(table)
+
+
+@app.command()
+def clean(
+    path: PathArgument,
+    out: Annotated[Path, typer.Option(help="Output .jsonl file or folder for .txt files.")],
+    model_path: ModelOption = None,
+    protect: ProtectOption = None,
+    split: SplitOption = "none",
+    text_field: TextFieldOption = "text",
+    column: ColumnOption = "text",
+) -> None:
+    """Write text without boilerplate, for clustering and embeddings (never for the LLM)."""
+    try:
+        model, sections = _load(path, model_path, protect, split, text_field, column)
+        masks = model.transform([section.text for section in sections])
+    except DeboilError as error:
+        raise _fail(error) from error
+    if out.suffix.lower() == ".jsonl":
+        with out.open("w", encoding="utf-8") as handle:
+            for section, mask in zip(sections, masks, strict=True):
+                handle.write(json.dumps(_clean_row(section, mask), ensure_ascii=False) + "\n")
+    else:
+        out.mkdir(parents=True, exist_ok=True)
+        for number, (section, mask) in enumerate(zip(sections, masks, strict=True)):
+            name = f"{number:05d}_{_safe_name(section.id)}.txt"
+            (out / name).write_text(mask.hard_text() + "\n", encoding="utf-8")
+    errors.print(f"wrote {len(sections)} sections to {out}")
+
+
+def _clean_row(section: Section, mask: Mask) -> dict[str, object]:
+    return {
+        "id": section.id,
+        "text": section.text,
+        "hard_text": mask.hard_text(),
+        "share": round(mask.boilerplate_share, 4),
+        "spans": [list(span) for span, flag in zip(mask.spans, mask.flags, strict=True) if flag],
+    }
+
+
+@app.command()
+def fit(
+    path: PathArgument,
+    model_path: Annotated[Path, typer.Option("--model", help="Where to save the model.")],
+    protect: ProtectOption = None,
+    split: SplitOption = "none",
+    text_field: TextFieldOption = "text",
+    column: ColumnOption = "text",
+) -> None:
+    """Learn the boilerplate of a collection and save the model."""
+    try:
+        model, sections = _load(path, None, protect, split, text_field, column)
+        model.save(model_path)
+    except DeboilError as error:
+        raise _fail(error) from error
+    errors.print(
+        f"fitted on {len(sections)} sections: {len(model.boilerplate)} boilerplate runs, "
+        f"threshold {model.threshold}; saved to {model_path}"
+    )
+
+
+@app.command()
+def search(
+    path: PathArgument,
+    query: Annotated[str, typer.Argument(help="The question.")],
+    k: Annotated[int, typer.Option("-k", help="Number of results.")] = 3,
+    compare: Annotated[bool, typer.Option(help="Show plain BM25 side by side.")] = False,
+    preview: Annotated[str, typer.Option(help="content or original.")] = "content",
+    model_path: ModelOption = None,
+    protect: ProtectOption = None,
+    split: SplitOption = "none",
+    text_field: TextFieldOption = "text",
+    column: ColumnOption = "text",
+) -> None:
+    """Search with soft BM25, optionally next to plain BM25."""
+    if preview not in ("content", "original"):
+        raise typer.BadParameter("use content or original", param_hint="--preview")
+    try:
+        model, sections = _load(path, model_path, protect, split, text_field, column)
+        texts = [section.text for section in sections]
+        masks = model.transform(texts)
+        soft = SoftBM25(model).index_masks(masks).search(query, k)
+        plain = (
+            SoftBM25(model, weight=1.0, length="plain").index_masks(masks).search(query, k)
+            if compare
+            else None
+        )
+    except DeboilError as error:
+        raise _fail(error) from error
+
+    def cell(position: int, score: float) -> str:
+        mask = masks[position]
+        if preview == "content":
+            text = mask.hard_text()
+            marker = f" [dim]\\[+{mask.boilerplate_share:.0%} boilerplate][/dim]"
+        else:
+            text, marker = mask.original, ""
+        return f"[bold]{sections[position].id}[/bold] {score:.2f}{marker}\n{_shorten(text, 80)}"
+
+    table = Table(title=f"query: {query}", show_lines=True)
+    if plain is not None:
+        table.add_column("plain BM25")
+    table.add_column("deboil (soft)")
+    for rank in range(len(soft)):
+        row = [cell(plain[rank].position, plain[rank].score)] if plain is not None else []
+        row.append(cell(soft[rank].position, soft[rank].score))
+        table.add_row(*row)
+    console.print(table)
+
+
+@app.command()
+def allow(
+    phrase: Annotated[str, typer.Argument(help="Phrase that must never be hidden.")],
+    pack: Annotated[Path, typer.Option(help="Your rule pack .yaml (created if missing).")],
+) -> None:
+    """Add a phrase to the allow list of your rule pack."""
+    try:
+        if pack.exists():
+            data = yaml.safe_load(pack.read_text(encoding="utf-8")) or {}
+        else:
+            data = {"name": pack.stem, "version": 1}
+        if not isinstance(data, dict):
+            raise DeboilError(f"{pack} is not a rule pack")
+        phrases = data.setdefault("allow", [])
+        if phrase not in phrases:
+            phrases.append(phrase)
+        text = yaml.safe_dump(data, allow_unicode=True, sort_keys=False)
+        pack.write_text(text, encoding="utf-8")
+        load_rulepack(str(pack))
+    except (DeboilError, yaml.YAMLError) as error:
+        raise _fail(DeboilError(str(error))) from error
+    errors.print(f"{pack}: {len(phrases)} allowed phrases")
+
+
+@app.command()
+def packs() -> None:
+    """List the built-in rule packs."""
+    for pack in load_rulepacks(builtin_pack_names()).packs:
+        console.print(f"[bold]{pack.name}[/bold]  {pack.description.strip()}")
+
+
+def _shorten(text: str, width: int) -> str:
+    text = " ".join(text.split())
+    return text if len(text) <= width else text[: width - 1] + "…"
+
+
+def _safe_name(identifier: str) -> str:
+    cleaned = "".join(character if character.isalnum() else "_" for character in identifier)
+    return cleaned[:40] or "section"

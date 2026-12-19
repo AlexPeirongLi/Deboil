@@ -8,6 +8,45 @@ original text.
 
 Status: early development. The design is in [docs/DESIGN.md](docs/DESIGN.md).
 
+## Install
+
+```bash
+pip install -e ".[dev]"   # from a clone, until the first release
+```
+
+## Python
+
+```python
+from deboil import Deboil, SoftBM25
+
+model = Deboil().fit(sections)                 # learn the boilerplate once
+hits = SoftBM25(model).index(sections).search("question", k=8)
+masks = model.transform(sections)              # one Mask per section
+clean = [mask.hard_text() for mask in masks]   # for clustering and embeddings only
+```
+
+## Command line
+
+```bash
+deboil scan examples/obras-pt.jsonl                       # what repeats, and where
+deboil search examples/obras-pt.jsonl "qual a coima se o empreiteiro não verificar as andaimes" --compare
+deboil fit corpus/ --model corpus.deboil                  # save the model
+deboil clean corpus/ --model corpus.deboil --out clean.jsonl
+deboil scan corpus/ --fail-above 0.4                      # exit code 3 in CI if too much boilerplate
+```
+
+Input is a folder of `.txt`/`.md` files, a `.jsonl` file (`--text-field`) or a `.csv`
+file (`--column`). `--split paragraph | heading | article | regex:PATTERN` cuts
+documents into sections; `article` uses the rule packs' patterns (第X条, Artigo X.º).
+
+## Rule packs
+
+Rule packs are YAML files that say what must never be hidden (`protect`: standard
+codes, article references), what is hidden only as a whole (`atomic`: amounts,
+dates), where sections start (`split`), and phrases to keep (`allow`). Built-in packs:
+`generic` (the default), `zh-standards`, `pt-law`. Run `deboil packs` to list them,
+or pass your own file with `--protect my-pack.yaml`.
+
 ## License
 
 Apache License 2.0. See [LICENSE](LICENSE).

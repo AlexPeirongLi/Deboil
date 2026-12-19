@@ -8,7 +8,7 @@ import json
 import warnings
 from collections.abc import Sequence
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from deboil.config import Config
 from deboil.detect import Detection, detect
@@ -16,6 +16,9 @@ from deboil.errors import DeboilError, ModelVersionError, NotFittedError, TooFew
 from deboil.mask import HiddenCharacters, Mask, build_mask, hide_characters
 from deboil.normalise import normalise
 from deboil.protect import RuleSet, load_rulepacks
+
+if TYPE_CHECKING:
+    from deboil.report import ScanReport
 
 SCHEMA_VERSION = 1
 HARD_MINIMUM_SECTIONS = 5
@@ -106,6 +109,12 @@ class Deboil:
 
     def fit_transform(self, sections: Sequence[str]) -> list[Mask]:
         return self.fit(sections).transform(sections)
+
+    def scan(self, sections: Sequence[str], ids: Sequence[str] | None = None) -> ScanReport:
+        """Build the scan report for a collection (usually the one given to fit())."""
+        from deboil.report import build_scan_report
+
+        return build_scan_report(self, sections, ids)
 
     def hidden_characters(self, section: str) -> HiddenCharacters:
         """Character-level hidden flags for one section (used by phrase families)."""
