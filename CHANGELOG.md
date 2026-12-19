@@ -5,6 +5,21 @@ All notable changes are listed here. Versions follow [Semantic Versioning](https
 
 ## Unreleased
 
+### Added
+
+- `SoftBM25.search_documents(question, k)` returns the best documents (`DocumentHit`),
+  to filter a vector store before the embeddings rank passages. ContractNLI with
+  bge-small embeddings: right document at rank 1 0.188 → 0.926, top-8 recall
+  0.062 → 0.628.
+- `document_keys()` finds the phrases that tell each document apart, and
+  `with_keys()` writes them in front of each chunk for embedding. bge-small top-8
+  recall with a keys header: ContractNLI 0.062 → 0.279, CUAD 0.182 → 0.368,
+  LegalBench-RAG-mini 0.152 → 0.281. `deboil keys PATH` prints them.
+- `deboil diff` and `deboil.differences.template_differences()`: per document, the
+  passages that are not template wording and the common template phrases it lacks.
+- Folders may hold `.pdf` (`deboil[pdf]`, pypdf) and `.docx` (`deboil[docx]`,
+  python-docx) files. Word headings become Markdown headings for `--split heading`.
+
 ### Changed
 
 - Search can score whole documents: pass `documents=` (the source of each section)

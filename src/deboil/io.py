@@ -16,6 +16,8 @@ from deboil.protect import Rule, RuleSet
 from deboil.split import split_by_rules
 
 TEXT_SUFFIXES = (".txt", ".md")
+# Read through optional packages: pip install "deboil[pdf]" or "deboil[docx]".
+OFFICE_SUFFIXES = (".pdf", ".docx")
 PARAGRAPH_BREAK = regex.compile(r"\n\s*\n")
 MARKDOWN_HEADING = regex.compile(r"(?m)^#{1,6}\s")
 
@@ -35,16 +37,21 @@ class Section:
 def read_documents(
     path: str | Path, *, text_field: str = "text", column: str = "text"
 ) -> list[Section]:
-    """Read a folder of .txt/.md files, a .jsonl file, a .csv file, or one text file.
+    """Read a folder of .txt/.md/.pdf/.docx files, a .jsonl file, a .csv file, or one file.
 
-    Files are read as UTF-8; a byte-order mark is ignored.
+    Text files are read as UTF-8; a byte-order mark is ignored. PDF pages are
+    joined with blank lines, so ``--split paragraph`` keeps pages apart; Word
+    paragraphs become lines and headings become Markdown headings, so
+    ``--split heading`` works on them.
     """
     location = Path(path)
     if location.is_dir():
-        files = sorted(file for file in location.rglob("*") if file.suffix.lower() in TEXT_SUFFIXES)
+        suffixes = TEXT_SUFFIXES + OFFICE_SUFFIXES
+        files = sorted(file for file in location.rglob("*") if file.suffix.lower() in suffixes)
+        files = [file for file in files if not file.name.startswith("~$")]  # Word lock files
         if not files:
-            raise DeboilError(f"no .txt or .md files in {location}")
-        return [Section(file.relative_to(location).as_posix(), _read_text(file)) for file in files]
+            raise DeboilError(f"no .txt, .md, .pdf or .docx files in {location}")
+        return [Section(file.relative_to(location).as_posix(), _read_file(file)) for file in files]
     if not location.exists():
         raise DeboilError(f"{location} does not exist")
     suffix = location.suffix.lower()
@@ -52,7 +59,7 @@ def read_documents(
         return _read_jsonl(location, text_field)
     if suffix == ".csv":
         return _read_csv(location, column)
-    return [Section(location.name, _read_text(location))]
+    return [Section(location.name, _read_file(location))]
 
 
 def split_documents(documents: Sequence[Section], mode: str, rules: RuleSet) -> list[Section]:
@@ -102,6 +109,64 @@ def _split_rules(mode: str, rules: RuleSet) -> Sequence[Rule] | None:
     raise DeboilError(
         f"unknown split mode {mode!r}; use none, paragraph, heading, article or regex:PATTERN"
     )
+
+
+def _read_file(path: Path) -> str:
+    suffix = path.suffix.lower()
+    if suffix == ".pdf":
+        return _read_pdf(path)
+    if suffix == ".docx":
+        return _read_docx(path)
+    return _read_text(path)
+
+
+def _read_pdf(path: Path) -> str:
+    try:
+        from pypdf import PdfReader
+        from pypdf.errors import PyPdfError
+    except ImportError:
+        raise DeboilError(f'reading {path.name} needs pypdf: pip install "deboil[pdf]"') from None
+    try:
+        pages = [page.extract_text() or "" for page in PdfReader(path).pages]
+    except (OSError, PyPdfError, ValueError) as error:
+        raise DeboilError(f"cannot read {path}: {error}") from error
+    text = "\n\n".join(page.strip() for page in pages if page.strip())
+    if not text:
+        raise DeboilError(f"{path} has no text layer (scanned PDFs need OCR first)")
+    return text
+
+
+def _read_docx(path: Path) -> str:
+    try:
+        import docx
+        from docx.opc.exceptions import PackageNotFoundError
+    except ImportError:
+        raise DeboilError(
+            f'reading {path.name} needs python-docx: pip install "deboil[docx]"'
+        ) from None
+    try:
+        document = docx.Document(str(path))
+    except (OSError, PackageNotFoundError, ValueError, KeyError) as error:
+        raise DeboilError(f"cannot read {path}: {error}") from error
+    lines: list[str] = []
+    for paragraph in document.paragraphs:
+        text = paragraph.text.strip()
+        if not text:
+            continue
+        style = paragraph.style.name if paragraph.style is not None else ""
+        if style.startswith("Heading"):
+            level = style.removeprefix("Heading").strip()
+            depth = int(level) if level.isdigit() and 1 <= int(level) <= 6 else 1
+            lines.append("")
+            lines.append(f"{'#' * depth} {text}")
+        elif style == "Title":
+            lines.append(f"# {text}")
+        else:
+            lines.append(text)
+    for table in document.tables:
+        for row in table.rows:
+            lines.append(" | ".join(cell.text.strip() for cell in row.cells))
+    return "\n".join(lines).strip()
 
 
 def _read_text(path: Path) -> str:

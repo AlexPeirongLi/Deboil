@@ -216,3 +216,35 @@ def test_templates_flag_skips_the_template_check(tmp_path):
     result = run("scan", path, "--format", "json", "--templates")
     assert result.exit_code == 0, result.output
     assert json.loads(result.stdout)["mean_share"] > 0
+
+
+def test_diff_shows_added_passages_for_one_lease():
+    leases = EXAMPLES / "leases"
+    result = run("diff", leases, "--split", "heading", "--templates", "--document", "lease-02.md")
+    assert result.exit_code == 0, result.output
+    assert "lease-02.md" in result.output
+    assert "Omar Haddad" in result.output
+    assert "lease-01.md" not in result.output
+
+
+def test_diff_json_and_unknown_document():
+    leases = EXAMPLES / "leases"
+    result = run("diff", leases, "--split", "heading", "--templates", "--format", "json")
+    assert result.exit_code == 0, result.output
+    data = json.loads(result.output)
+    assert len(data) == 28
+    first = data[0]["added"][0]
+    assert set(first) == {"section", "start", "end", "text"}
+    missing = run("diff", leases, "--document", "nope.md")
+    assert missing.exit_code == 1
+    assert "nope.md" in missing.output
+
+
+def test_keys_lists_each_file(portuguese):
+    result = run("keys", EXAMPLES / "leases", "--split", "heading")
+    assert result.exit_code == 0, result.output
+    assert "lease-01.md" in result.output
+    assert "Mei Lin" in result.output
+    data = json.loads(run("keys", portuguese, "--format", "json", "--count", "2").output)
+    assert len(data) == 40
+    assert all(len(phrases) <= 2 for phrases in data.values())

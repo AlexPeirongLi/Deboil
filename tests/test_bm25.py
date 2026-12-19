@@ -252,3 +252,36 @@ def test_document_names_are_ignored_for_words_in_the_text():
 def test_name_tokens_split_paths_extensions_and_camel_case():
     assert name_tokens("contracts/DoiT-ICN_NDA.txt") == ["doit", "icn", "nda", "doi", "t"]
     assert name_tokens("C:\\files\\Acme Supply 2017.md") == ["acme", "supply", "2017"]
+
+
+def test_search_documents_ranks_whole_documents():
+    sections, documents = template_contracts()
+    model = Deboil(min_prominence=None).fit(sections)
+    engine = SoftBM25(model).index(sections, documents=documents)
+    hits = engine.search_documents("how many days written notice to end the Dunmore agreement", 3)
+    assert hits[0].name == "Dunmore"
+    assert hits[0].score == pytest.approx(1.0)
+    assert len(hits) == 3
+    assert hits[1].score <= hits[0].score
+    assert engine.document_names[0] == documents[0]
+
+
+def test_search_documents_uses_the_name_fallback():
+    sections, documents = unnamed_contracts()
+    model = Deboil(min_prominence=None).fit(sections)
+    engine = SoftBM25(model).index(sections, documents=documents)
+    best = engine.search_documents("how much notice ends the Calder agreement")[0]
+    assert best.name == "contracts/CalderSupplyNDA.md"
+    assert best.score > 1
+
+
+def test_search_documents_needs_documents(chinese_model):
+    engine = SoftBM25(chinese_model)
+    with pytest.raises(NotFittedError):
+        engine.search_documents("x")
+    engine.index(toy_chinese.sections)
+    with pytest.raises(DeboilError, match="documents="):
+        engine.search_documents("x")
+    engine.index(toy_chinese.sections, documents=["a", "b"] * 20)
+    with pytest.raises(DeboilError, match="k must"):
+        engine.search_documents("x", 0)

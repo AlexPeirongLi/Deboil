@@ -49,6 +49,7 @@ nav:
   - Quick start: quickstart.md
   - How it works: how-it-works.md
   - Command line: cli.md
+  - Look-alike documents: look-alike-documents.md
   - Rule packs: rule-packs.md
   - Frameworks: frameworks.md
   - When not to use deboil: when-not-to-use.md

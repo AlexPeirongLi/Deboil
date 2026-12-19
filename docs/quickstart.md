@@ -6,7 +6,8 @@
 pip install deboil
 ```
 
-Python 3.11 or newer. Optional extras: `deboil[langchain]`, `deboil[llamaindex]`.
+Python 3.11 or newer. Optional extras: `deboil[langchain]`, `deboil[llamaindex]`,
+`deboil[pdf]` and `deboil[docx]` (read PDF and Word files).
 
 ## See what repeats
 

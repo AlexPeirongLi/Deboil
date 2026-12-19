@@ -1,3 +1,3 @@
-from deboil.score.bm25 import Hit, SoftBM25
+from deboil.score.bm25 import DocumentHit, Hit, SoftBM25
 
-__all__ = ["Hit", "SoftBM25"]
+__all__ = ["DocumentHit", "Hit", "SoftBM25"]
