@@ -293,7 +293,7 @@ Sixteen design decisions are made; nine questions stay open, each with a propose
 
 | Question | Proposed default |
 | --- | --- |
-| Chinese tokens: single characters or rjieba words? | Characters; compare on STARD in week 2 |
+| Chinese tokens: single characters or rjieba words? | Decided: character bigrams. rjieba words (`chinese_tokens="words"`) did worse on STARD |
 | Final boilerplate weight | Keep 0.2 unless better on both STARD and JurisTCU |
 | Count per section or per document? | Per section by default; `--count-by document` (`fit(sections, documents)`) is built; compare both on LegalBench-RAG before changing the default |
 | MultiEURLEX licence | Check; if unclear, use EUR-Lex data with the source named |
