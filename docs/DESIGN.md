@@ -218,7 +218,7 @@ Two stages: build phrases with the 80% word rule, then join two phrases from the
 - Unit tests, property tests (hypothesis), golden tests on the toy sets, rule-pack tests, adapter tests, a 50-question benchmark smoke test, and a speed gate (10,000 sections under 10 s).
 - Reference test: deboil with weight 1 and plain length must equal bm25s (Lucene form).
 - GitHub Actions: Python 3.11–3.14 on Linux, macOS and Windows; ruff; mypy strict; 90% core coverage.
-- Release: a git tag builds the package and uploads it with PyPI Trusted Publishing (no token); TestPyPI first.
+- Release: a git tag builds the package and uploads it with PyPI Trusted Publishing (no token), after the built wheel is installed and run once in CI. No TestPyPI step.
 
 ### Repo and packaging
 
