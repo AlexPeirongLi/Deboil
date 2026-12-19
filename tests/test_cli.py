@@ -133,3 +133,11 @@ def test_packs_lists_builtin_packs():
     assert result.exit_code == 0
     assert "generic" in result.output
     assert "pt-law" in result.output
+
+
+def test_scan_html(portuguese, tmp_path):
+    out = tmp_path / "report.html"
+    result = run("scan", portuguese, "--format", "html", "--out", out)
+    assert result.exit_code == 0, result.output
+    assert out.read_text(encoding="utf-8").startswith("<!DOCTYPE html>")
+    assert run("scan", portuguese, "--format", "html").exit_code == 2

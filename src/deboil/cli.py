@@ -19,7 +19,7 @@ from deboil.io import Section, read_documents, split_documents
 from deboil.mask import Mask
 from deboil.model import Deboil
 from deboil.protect import builtin_pack_names, load_rulepack, load_rulepacks
-from deboil.report import ScanReport, build_scan_report
+from deboil.report import ScanReport, build_scan_report, render_html
 from deboil.score import SoftBM25
 
 EXIT_ERROR = 1
@@ -86,7 +86,9 @@ def _fail(error: DeboilError) -> typer.Exit:
 @app.command()
 def scan(
     path: PathArgument,
-    output_format: Annotated[str, typer.Option("--format", help="terminal or json.")] = "terminal",
+    output_format: Annotated[
+        str, typer.Option("--format", help="terminal, json or html.")
+    ] = "terminal",
     out: Annotated[Path | None, typer.Option(help="Write the report to this file.")] = None,
     fail_above: Annotated[
         float | None,
@@ -101,17 +103,23 @@ def scan(
     column: ColumnOption = "text",
 ) -> None:
     """Report the boilerplate in a collection."""
-    if output_format not in ("terminal", "json"):
-        raise typer.BadParameter("use terminal or json", param_hint="--format")
+    if output_format not in ("terminal", "json", "html"):
+        raise typer.BadParameter("use terminal, json or html", param_hint="--format")
+    if output_format == "html" and out is None:
+        raise typer.BadParameter("--format html needs --out FILE", param_hint="--out")
     try:
         model, sections = _load(path, model_path, protect, split, text_field, column)
-        report = build_scan_report(
-            model, [section.text for section in sections], [section.id for section in sections]
-        )
+        texts = [section.text for section in sections]
+        masks = model.transform(texts)
+        report = build_scan_report(model, texts, [section.id for section in sections], masks)
     except DeboilError as error:
         raise _fail(error) from error
 
-    if output_format == "json":
+    if output_format == "html" and out is not None:
+        page = render_html(report, masks, redact=redact, title=f"deboil scan: {path.name}")
+        out.write_text(page, encoding="utf-8")
+        errors.print(f"wrote {out}")
+    elif output_format == "json":
         text = json.dumps(report.to_dict(redact=redact), ensure_ascii=False, indent=2)
         if out is None:
             typer.echo(text)
