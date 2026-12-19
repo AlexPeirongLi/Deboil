@@ -30,8 +30,10 @@ are spread over many sections, so a single section rarely carries enough of
 them. On the same 500 fresh ContractNLI questions this lifted the right document
 at rank 1 to 77.4% with `for_templates()` (68.0% without it), and character
 recall of the top 8 sections from 8.8% to 44.8%. On CUAD it doubled top-8 recall
-(4.3% to 9.4%) without templates. The CLI does this by default
-(`--document-weight`, 0 turns it off).
+(4.3% to 9.4%) without templates. Use it only when each answer sits in one
+document: on STARD, where answers come from several laws, grouping articles by law
+cut recall@100 from 0.651 to 0.587. So it is opt-in: `documents=` in Python, on by
+default with `--templates` in the CLI (`--document-weight` to change it).
 
 Status: early development. Documentation: <https://alexpeirongli.github.io/deboil/>
 

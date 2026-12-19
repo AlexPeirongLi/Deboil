@@ -150,7 +150,7 @@ YAML files with `protect` (never hidden: standard codes, article and law referen
 - IDF from the full text. Content-only IDF made boilerplate words look rare and was worse (Portuguese mean rank 6.12 against 3.75).
 - Lucene form without the (k1+1) factor, so scores match bm25s and Elasticsearch.
 - Own numpy code with precalculated scores, because bm25s has no option for per-word weights or custom lengths.
-- Document scores: when the index knows each section's source document, whole documents are scored with the same formula (term counts and lengths summed over the document, IDF over documents). A section's score is section / best section + `document_weight` (default 2) × document / best document. This was the largest gain for picking the right document among look-alikes (ContractNLI, 500 fresh questions: right document at rank 1 0.320 plain, 0.646 templates, 0.680 plain + document scores, 0.774 templates + document scores; top-8 character recall 0.088 → 0.448). It also raised top-8 recall on CUAD (0.043 → 0.094 plain) and MAUD (0.003 → 0.022 plain). Weights 0.5–2 were tried on the other questions; 2 kept the best recall. About 20% of ContractNLI questions name parties that appear only in the file name, so text alone cannot reach 1.0.
+- Document scores: when the index knows each section's source document, whole documents are scored with the same formula (term counts and lengths summed over the document, IDF over documents). A section's score is section / best section + `document_weight` (default 2) × document / best document. This was the largest gain for picking the right document among look-alikes (ContractNLI, 500 fresh questions: right document at rank 1 0.320 plain, 0.646 templates, 0.680 plain + document scores, 0.774 templates + document scores; top-8 character recall 0.088 → 0.448). It also raised top-8 recall on CUAD (0.043 → 0.094 plain) and MAUD (0.003 → 0.022 plain). Weights 0.5–2 were tried on the other questions; 2 kept the best recall. About 20% of ContractNLI questions name parties that appear only in the file name, so text alone cannot reach 1.0. It is opt-in because it hurts when answers span documents: STARD with articles grouped into their 1,258 laws, R@100 0.651 → 0.587 (p = 0.001), R@10 0.420 → 0.333. The CLI turns it on only with `--templates`; the adapters only when asked. Matching words unique to one file name added 4 points on ContractNLI but cost 6 on CUAD, so file names are not used.
 - Hybrid search: Reciprocal Rank Fusion, 1/(60 + rank). The index is linked to the model hash.
 
 ### Command-line tool
@@ -292,7 +292,7 @@ Seventeen design decisions are made; nine questions stay open, each with a propo
 | Never ship dataset text | Licences |
 | Targets written before the first run | Prevents cherry-picking claims |
 | 4 core dependencies; hard text never goes to the LLM | Adoption; safety |
-| Score whole documents next to sections when the source document is known (weight 2) | Right document at rank 1 on ContractNLI 0.646 → 0.774 with templates; top-8 recall up on ContractNLI, CUAD and MAUD |
+| Score whole documents next to sections when asked (weight 2; CLI: with `--templates`) | Right document at rank 1 on ContractNLI 0.646 → 0.774 with templates; top-8 recall up on ContractNLI, CUAD and MAUD; hurts STARD, where answers span laws |
 
 **Open questions:**
 

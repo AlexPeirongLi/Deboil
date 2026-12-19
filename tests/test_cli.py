@@ -139,6 +139,9 @@ def test_search_scores_whole_documents(tmp_path):
     sections_only = run(*common, "--compare", "--document-weight", "0")
     assert sections_only.exit_code == 0, sections_only.output
     assert "acme.txt" in sections_only.output
+    without_templates = run(*common[:-1], "--compare")
+    assert without_templates.exit_code == 0, without_templates.output
+    assert "acme.txt" in without_templates.output
 
 
 def test_search_original_preview_with_protect(portuguese):

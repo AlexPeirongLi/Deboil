@@ -388,11 +388,12 @@ def search(
     min_prominence: ProminenceOption = "2",
     templates: TemplatesOption = False,
     document_weight: Annotated[
-        float,
+        float | None,
         typer.Option(
-            help="How much the whole document's score counts next to the section's (0 = off)."
+            help="How much the whole input file's score counts next to the section's "
+            "(0 = off; default 2 with --templates, otherwise 0)."
         ),
-    ] = 2.0,
+    ] = None,
 ) -> None:
     """Search with soft BM25, optionally next to plain BM25."""
     if preview not in ("content", "original"):
@@ -413,6 +414,8 @@ def search(
         texts = [section.text for section in sections]
         masks = model.transform(texts)
         documents = [section.document_id for section in sections]
+        if document_weight is None:
+            document_weight = 2.0 if templates else 0.0
         soft = (
             SoftBM25(model, document_weight=document_weight)
             .index_masks(masks, documents=documents)

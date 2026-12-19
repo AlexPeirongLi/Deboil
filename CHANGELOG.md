@@ -10,7 +10,9 @@ All notable changes are listed here. Versions follow [Semantic Versioning](https
 - Search can score whole documents: pass `documents=` (the source of each section)
   to `SoftBM25.index()`, and each section's score becomes its share of the best
   section score plus `document_weight` (default 2) times its document's share of
-  the best document score. On by default in `deboil search` (`--document-weight`);
+  the best document score. Opt-in: for collections where each answer sits in
+  one document (STARD, with answers across several laws, got worse). On by default
+  with `deboil search --templates` (`--document-weight`);
   `document_key=` on the LangChain retriever, `score_documents=True` on the
   LlamaIndex one. ContractNLI right document at rank 1: 0.320 plain, 0.646 with
   templates, 0.774 with templates and document scores.
