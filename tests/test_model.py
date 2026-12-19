@@ -125,3 +125,16 @@ def test_fixed_min_share():
     model = Deboil(min_share=0.5).fit(toy_portuguese.sections)
     assert model.threshold == 20
     assert model.boilerplate == ()
+
+
+def test_document_ids_must_match_sections():
+    with pytest.raises(DeboilError, match="3 document ids for 16 sections"):
+        Deboil().fit(toy_portuguese.sections[:16], ["a", "b", "c"])
+
+
+def test_counting_by_document_ignores_one_document_repeating_itself():
+    sections = toy_portuguese.sections
+    by_section = Deboil().fit(sections)
+    by_document = Deboil().fit(sections, ["one"] * len(sections))
+    assert by_section.boilerplate
+    assert by_document.boilerplate == ()

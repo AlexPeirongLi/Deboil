@@ -24,6 +24,12 @@ MARKDOWN_HEADING = regex.compile(r"(?m)^#{1,6}\s")
 class Section:
     id: str
     text: str
+    document: str = ""
+
+    @property
+    def document_id(self) -> str:
+        """The document this section came from (its own id if it was not split)."""
+        return self.document or self.id
 
 
 def read_documents(
@@ -67,10 +73,11 @@ def split_documents(documents: Sequence[Section], mode: str, rules: RuleSet) -> 
         else:
             pieces = split_by_rules(document.text, split_rules)
         if len(pieces) == 1:
-            sections.append(Section(document.id, pieces[0]))
+            sections.append(Section(document.id, pieces[0], document.id))
         else:
             sections.extend(
-                Section(f"{document.id}#{number}", piece) for number, piece in enumerate(pieces, 1)
+                Section(f"{document.id}#{number}", piece, document.id)
+                for number, piece in enumerate(pieces, 1)
             )
     return sections
 

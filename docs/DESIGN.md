@@ -106,7 +106,7 @@ hits = SoftBM25(db).index(texts).search("query", k=8)
 | Name | What it does | Returns |
 | --- | --- | --- |
 | `Deboil(config=None, **overrides)` | Creates the tool with its settings | – |
-| `.fit(sections)` / `.transform(sections)` / `.fit_transform(sections)` | Learns the boilerplate / builds a Mask per section | itself / list of Mask |
+| `.fit(sections, documents=None)` / `.transform(sections)` / `.fit_transform(sections, documents=None)` | Learns the boilerplate (optional document id per section to count per document) / builds a Mask per section | itself / list of Mask |
 | `.scan()` | Builds the scan report | ScanReport |
 | `.save(path)` / `Deboil.load(path)` | Saves or loads the model (JSON, `schema_version`) | – |
 | `SoftBM25(db, weight=0.2, k1=1.5, b=0.75)` `.index()` `.search(q, k)` | Soft search | list of Hit (position, id, score) |
@@ -160,6 +160,7 @@ YAML files with `protect` (never hidden: standard codes, article and law referen
 
 - Input: a folder of .txt or .md, .jsonl (`--text-field`), .csv (`--column`); read as UTF-8 with BOM handling. PDF and Word: convert first (docling, pymupdf, markitdown).
 - `--split none | paragraph | heading | article | regex:PATTERN`; “article” uses the rule-pack split patterns (第X条, Artigo X.º, Section X, Article X). Warning below 20 sections.
+- `--count-by section | document`: count each run once per section (default) or once per input document.
 - Exit codes: 0 OK, 1 error, 2 wrong usage, 3 `--fail-above` limit passed.
 - Search preview shows the **content text** by default, with a marker such as “\[+62% boilerplate\]”. The prototype showed that the original text makes all penalty hits look identical.
 
@@ -291,7 +292,7 @@ Sixteen design decisions are made; nine questions stay open, each with a propose
 | --- | --- |
 | Chinese tokens: single characters or rjieba words? | Characters; compare on STARD in week 2 |
 | Final boilerplate weight | Keep 0.2 unless better on both STARD and JurisTCU |
-| Count per section or per document? | Per section; option `--count-by document`; test on LegalBench-RAG |
+| Count per section or per document? | Per section by default; `--count-by document` (`fit(sections, documents)`) is built; compare both on LegalBench-RAG before changing the default |
 | MultiEURLEX licence | Check; if unclear, use EUR-Lex data with the source named |
 | Add sections without refitting | 0.1: saved model + warning above 20% new data; `partial_fit` in 0.5 |
 | numba or Rust speed-up | Not before users report more than 1 million sections |
