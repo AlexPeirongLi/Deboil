@@ -4,7 +4,7 @@
 | --- | --- |
 | `deboil scan PATH` | Report in the terminal, as JSON or as one HTML file |
 | `deboil clean PATH --out OUT` | Writes hard text as JSONL (id, text, hard_text, share, spans) or one .txt per section |
-| `deboil fit PATH --model m.deboil` | Saves the model; the other commands accept `--model` |
+| `deboil fit PATH --model m.deboil` | Saves the model; the other commands accept `--model` and warn once more than 20% of the sections are new |
 | `deboil search PATH "question" --compare` | Plain BM25 and deboil side by side |
 | `deboil allow "phrase" --pack my.yaml` | Adds a phrase that must never be hidden |
 | `deboil packs` | Lists the built-in rule packs |
