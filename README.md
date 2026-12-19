@@ -51,7 +51,8 @@ the vector store rank passages inside it (`search_documents`), or write each
 document's distinctive phrases in front of its chunks before embedding
 (`document_keys`, `with_keys`). On ContractNLI with bge-small embeddings, routing
 lifted the right document at rank 1 from 18.8% to 92.6% and top-8 recall from
-6.2% to 62.8%. `deboil diff` shows what each contract adds to the shared template
+6.2% to 62.8%; on CUAD and LegalBench-RAG-mini the keys header doubled top-8
+recall (0.182 to 0.368, 0.152 to 0.281). `deboil diff` shows what each contract adds to the shared template
 and which standard phrases it lacks. See
 [Look-alike documents](https://alexpeirongli.github.io/deboil/look-alike-documents/).
 
