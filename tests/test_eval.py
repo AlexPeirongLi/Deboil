@@ -75,7 +75,7 @@ def test_compare_on_the_portuguese_toy_set():
         for number, (query, target) in enumerate(zip(toy.queries, toy.targets, strict=True))
     ]
     benchmark = Benchmark("toy", ids, list(toy.sections), questions)
-    model = Deboil(max_flagged_share=None).fit(toy.sections)
+    model = Deboil().fit(toy.sections)
     plain = SoftBM25(model, weight=1.0).index(toy.sections)
     content = SoftBM25(model, length="content").index(toy.sections)
     results = compare(plain, content, benchmark, ["mrr@40", "recall@1", "ndcg@5"])

@@ -62,7 +62,7 @@ def test_fit_does_not_depend_on_section_order(topics):
     sections += ["completely different words here", "nothing in common at all"] * 2
     shuffled = sections[:]
     random.Random(len(sections)).shuffle(shuffled)
-    first = Deboil(max_flagged_share=None).fit(sections)
-    second = Deboil(max_flagged_share=None).fit(shuffled)
+    first = Deboil(min_prominence=None).fit(sections)
+    second = Deboil(min_prominence=None).fit(shuffled)
     assert first.boilerplate == second.boilerplate
     assert first.threshold == second.threshold

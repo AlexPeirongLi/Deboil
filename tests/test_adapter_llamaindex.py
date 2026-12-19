@@ -32,9 +32,7 @@ def make_nodes():
 
 
 def test_retriever_finds_the_right_penalty():
-    retriever = DeboilRetriever(
-        make_nodes(), Deboil(max_flagged_share=None), similarity_top_k=2, length="content"
-    )
+    retriever = DeboilRetriever(make_nodes(), Deboil(), similarity_top_k=2, length="content")
     for target, query in enumerate(toy_chinese.queries):
         results = retriever.retrieve(query)
         assert len(results) == 2

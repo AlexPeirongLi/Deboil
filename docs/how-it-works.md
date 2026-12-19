@@ -18,11 +18,16 @@ sections contain it, once per section. The automatic threshold is the most
 common count in that histogram, at or above max(3, 1% of sections). Runs that
 reach it are boilerplate.
 
-On real collections that count can flag most of the text, which hurts search.
-So by default deboil raises the threshold until at most 25% of tokens are
-flagged (`max_flagged_share=0.25`; `None` or `--max-flagged-share off` turns
-this off). Collections that really are mostly template text, such as the
-examples in this repository, need the cap turned off.
+That count only means something when the collection contains a copied
+template: then many runs share exactly the same count and the histogram has a
+sharp peak. Ordinary repeated wording (common phrases, standard legal terms)
+spreads smoothly over many counts instead, and hiding it hurts search. So
+deboil uses the count only if it stands out at least 2 times from its
+neighbouring bins (`min_prominence=2.0`; `None` or `--min-prominence off`
+turns the check off). Otherwise it reports "no template found", hides nothing,
+and search works like plain BM25.
+
+`max_flagged_share` (off by default) can also cap the share of tokens hidden.
 
 Character runs work the same way in every language and don't need a word list.
 

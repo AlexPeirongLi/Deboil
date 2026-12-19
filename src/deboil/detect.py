@@ -58,14 +58,43 @@ def auto_floor(section_count: int) -> int:
     return max(3, math.ceil(section_count / 100))
 
 
+MIN_PEAK_RUNS = 20
+PEAK_WIDTH = 2
+
+
+def peak_prominence(histogram: Counter[int], count: int, floor: int) -> float:
+    """How far the histogram bin at ``count`` stands out from its neighbourhood.
+
+    The ratio of runs at ``count`` to the largest bin between half and one and a
+    half times ``count``, leaving out the ``PEAK_WIDTH`` counts on either side
+    (small template variants land there). A copied template gives a sharp peak; the
+    smooth spread of ordinary repeated wording gives a ratio near 1.
+    """
+    low = max(floor, count // 2)
+    high = count + count // 2
+    neighbours = [
+        histogram.get(value, 0) for value in range(low, high + 1) if abs(value - count) > PEAK_WIDTH
+    ]
+    largest = max(neighbours, default=0)
+    return math.inf if largest == 0 else histogram[count] / largest
+
+
 def choose_threshold(
-    frequency: Counter[str], section_count: int, min_share: MinShare, unit: str = "sections"
+    frequency: Counter[str],
+    section_count: int,
+    min_share: MinShare,
+    unit: str = "sections",
+    min_prominence: float | None = None,
 ) -> tuple[int, str]:
     """Return the section count a run needs to be boilerplate, and the reason.
 
     With "auto", the threshold is the most common count at or above the floor; ties
     go to the smaller count. If no run reaches the floor, the threshold is one more
     than the number of sections, so nothing is boilerplate.
+
+    With ``min_prominence``, that count must also be a real template peak: above
+    the floor, shared by at least ``MIN_PEAK_RUNS`` runs, and at least
+    ``min_prominence`` times its neighbouring bins. Otherwise nothing is boilerplate.
     """
     if min_share != "auto":
         count = max(1, math.ceil(min_share * section_count))
@@ -75,10 +104,26 @@ def choose_threshold(
     if not histogram:
         return section_count + 1, f"auto: no run is shared by {floor} or more {unit}"
     count = min(histogram, key=lambda value: (-histogram[value], value))
-    return count, (
-        f"auto: {histogram[count]} runs are shared by exactly {count} {unit}, "
+    found = (
+        f"{histogram[count]} runs are shared by exactly {count} {unit}, "
         f"the most common count at or above the floor of {floor}"
     )
+    if min_prominence is not None:
+        prominence = peak_prominence(histogram, count, floor)
+        if count == floor:
+            problem = "the counts only fall away from the floor"
+        elif histogram[count] < MIN_PEAK_RUNS:
+            problem = f"fewer than {MIN_PEAK_RUNS} runs share it"
+        elif prominence < min_prominence:
+            problem = f"prominence {prominence:.1f}, needs {min_prominence:g}"
+        else:
+            problem = ""
+        if problem:
+            return section_count + 1, (
+                f"auto: no template found ({found}, but it is not a clear peak: {problem})"
+            )
+        return count, f"auto: template peak, {found}, prominence {prominence:.1f}"
+    return count, f"auto: {found}"
 
 
 def detect(
@@ -88,6 +133,7 @@ def detect(
     documents: Sequence[str] | None = None,
     flagged_share: Callable[[frozenset[str]], float] | None = None,
     max_flagged_share: float | None = None,
+    min_prominence: float | None = None,
 ) -> Detection:
     """Find the boilerplate runs of a collection of normalised, lowercased texts.
 
@@ -101,11 +147,15 @@ def detect(
     """
     if documents is None:
         frequency = section_frequency(texts, length)
-        threshold, reason = choose_threshold(frequency, len(texts), min_share)
+        threshold, reason = choose_threshold(
+            frequency, len(texts), min_share, min_prominence=min_prominence
+        )
     else:
         frequency = document_frequency(texts, documents, length)
         document_count = len(set(documents))
-        threshold, reason = choose_threshold(frequency, document_count, min_share, "documents")
+        threshold, reason = choose_threshold(
+            frequency, document_count, min_share, "documents", min_prominence
+        )
     capped = None
     if min_share == "auto" and flagged_share is not None and max_flagged_share is not None:
         threshold, reason, capped = cap_threshold(

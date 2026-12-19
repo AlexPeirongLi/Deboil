@@ -132,7 +132,8 @@ hits = SoftBM25(db).index(texts).search("query", k=8)
 1. Collect every 6-character run of each section as a hash.
 2. Count the sections that contain each run, once per section.
 3. Threshold “auto” = the most common count in the histogram, at or above a floor of max(3, ⌈1% of sections⌉); ties go to the smaller count. If no run reaches the floor, nothing is boilerplate. The model keeps the reason for the threshold for the report. It was correct on both toy sets. With several boilerplate families it can find only the largest one, which hides too little (the safe error).
-4. Flagged-share cap (`max_flagged_share`, default 0.25; `None` turns it off). On real collections the histogram has no clear peak, and the mode flagged 64% of tokens on LegalBench-RAG, 84% on its naive chunks and 94% on JurisTCU. So after step 3, fit masks a fixed-seed sample of min(2,000, N) sections, and if more than 25% of tokens are flagged it binary-searches the distinct counts for the smallest threshold that flags at most 25%. It warns, and the threshold reason starts with "capped:". Evidence: flagging up to about 25% of tokens was neutral on STARD, LegalBench-RAG and JurisTCU. Above about 45% it was significantly harmful on JurisTCU (nDCG@10 −0.019 to −0.033, p < 0.001), and it broke MultiEURLEX clustering (94–97% flagged, ARI 0.074 → −0.020, hard text worse in 23 of 23 languages). **The cap makes deboil safe, not useful.** No threshold gave a consistent search gain on any dataset. The cap also removes the one robust gain, LegalBench-RAG right document at rank 1 (0.771 → 0.831 uncapped, 0.778 capped), and it flattens the template-heavy toy sets and the lease demo, which flag 38–89% uncapped. Those need `max_flagged_share=None` (`--max-flagged-share off`). The pre-registered reading of the benchmarks is no-go plus a Pivot A fail; the go/no-go decision is Alex's.
+4. Template gate (`min_prominence`, default 2.0; `None` turns it off). The most common count is used only if it is a real template peak: above the floor, shared by at least 20 runs, and at least 2 times the largest histogram bin between 0.5 and 1.5 times that count (leaving out 2 counts on either side, where small template variants land). Otherwise nothing is boilerplate, fit warns, and search equals plain BM25. Why: copied templates give a sharp peak, while real legislation repeats in a smooth spread, where the mode lands at or near the floor and flags 64–94% of tokens, which hurt JurisTCU search (nDCG@10 −0.019 to −0.033, p < 0.001) and MultiEURLEX clustering (ARI 0.074 → −0.020). Measured prominence: Chinese toy ∞, Portuguese toy 3.0, lease demo 7.0; LegalBench-RAG all 1.1, MAUD 1.04, CUAD / PrivacyQA / ContractNLI mode at the floor, STARD 3 runs in the mode bin. **Positioning (19 Dec 2026, Alex): deboil targets heavily templated collections, not general legislation.** On the public legal benchmarks no threshold gave a consistent search gain; the pre-registered reading there is no-go plus a Pivot A fail. The gate keeps deboil neutral on such data; template-heavy benchmarks are being chosen and tested next. The one robust real-data gain (LegalBench-RAG right document at rank 1, 0.771 → 0.831) came from the ungated detector; with the gate it is gone.
+5. Optional flagged-share cap (`max_flagged_share`, default `None`): raises the threshold until at most that share of tokens is flagged, measured on a fixed sample of up to 2,000 sections. Flagging up to about 25% was neutral on STARD, LegalBench-RAG and JurisTCU.
 4. Mark the characters that boilerplate runs cover.
 
 Time grows in direct proportion to the text size: about 3 s for 10,000 sections in pure Python. Below 200 sections the report warns that the automatic threshold is not reliable. A “topic guard” is research for 0.5.
@@ -278,7 +279,7 @@ Sixteen design decisions are made; nine questions stay open, each with a propose
 | Normal length by default; length fix optional | The length fix gave the toy gain but cut LegalBench-RAG-mini recall@8 by 24% |
 | Hide whole words only (80% rule) | Character masking cut words into pieces |
 | n = 6 for all languages | n = 3 and 4 changed normal rules |
-| Automatic threshold = most common count, capped at 25% flagged tokens | The mode was correct on both toy sets but flagged 64–94% of tokens on real data, which hurt JurisTCU and clustering; the cap keeps real data neutral |
+| Automatic threshold = most common count, used only when it is a clear template peak | Correct on both toy sets and the lease demo; on real legislation the mode is no peak and flagged 64–94% of tokens, which hurt JurisTCU and clustering |
 | IDF from the full text | Content-only IDF was worse |
 | Lucene BM25 form; own numpy scorer | Matches bm25s; bm25s has no hook for weights or lengths |
 | Rule packs match case-preserved text | Prototype bug 1 |
@@ -340,9 +341,9 @@ These are drafts and ideas only: Alex must rewrite every public text in his own 
 | Time | Command | What the viewer sees |
 | --- | --- | --- |
 | 0–5 s | `pip install deboil` | The install |
-| 5–12 s | `deboil scan examples/leases --split heading --max-flagged-share off` | Boilerplate share and the top phrase family |
-| 12–25 s | `deboil search examples/leases "what happens if the tenant keeps a pet without permission" --split heading --max-flagged-share off --compare` | Plain BM25 shows general penalty clauses; deboil shows the pet clause first |
-| 25–30 s | `deboil scan examples/leases --split heading --max-flagged-share off --format html --out report.html` | The colour report |
+| 5–12 s | `deboil scan examples/leases --split heading` | Boilerplate share and the top phrase family |
+| 12–25 s | `deboil search examples/leases "what happens if the tenant keeps a pet without permission" --split heading --compare` | Plain BM25 shows general penalty clauses; deboil shows the pet clause first |
+| 25–30 s | `deboil scan examples/leases --split heading --format html --out report.html` | The colour report |
 
 ## Sources
 

@@ -2,11 +2,18 @@
 
 [中文](https://github.com/AlexPeirongLi/deboil/blob/main/README.zh.md) · [Português](https://github.com/AlexPeirongLi/deboil/blob/main/README.pt.md)
 
-Repeated boilerplate wording (penalty clauses, contract templates, standard notes)
-makes keyword search and clustering treat unrelated sections as near-duplicates.
-deboil finds the wording that repeats across a collection and turns it down in
-BM25 scoring, or removes it for clustering and embeddings. Your LLM still gets the
-original text.
+Collections built from copied templates (contracts from one model agreement,
+leases, policies, standard forms) make keyword search and clustering treat
+unrelated sections as near-duplicates. deboil finds the copied template wording
+and turns it down in BM25 scoring, or removes it for clustering and embeddings.
+Your LLM still gets the original text.
+
+deboil is for heavily templated collections. It first checks that a collection
+really contains a copied template; if it doesn't (most legislation, for example,
+repeats in a smooth spread of common phrases), deboil changes nothing and search
+works like plain BM25. On public legal benchmarks without copied templates
+(STARD, LegalBench-RAG, JurisTCU) it gave no consistent gain, and forcing it on
+there made search worse.
 
 Status: early development. Documentation: <https://alexpeirongli.github.io/deboil/>
 
@@ -30,8 +37,8 @@ clean = [mask.hard_text() for mask in masks]   # for clustering and embeddings o
 ## Command line
 
 ```bash
-deboil scan examples/leases --split heading --max-flagged-share off   # what repeats, and where
-deboil search examples/leases "what happens if the tenant keeps a pet without permission" --split heading --max-flagged-share off --compare
+deboil scan examples/leases --split heading   # what repeats, and where
+deboil search examples/leases "what happens if the tenant keeps a pet without permission" --split heading --compare
 deboil fit corpus/ --model corpus.deboil                  # save the model
 deboil clean corpus/ --model corpus.deboil --out clean.jsonl
 deboil scan corpus/ --fail-above 0.4                      # exit code 3 in CI if too much boilerplate
@@ -40,8 +47,7 @@ deboil scan corpus/ --format html --out report.html       # one offline HTML pag
 
 `examples/leases` holds 28 made-up rental agreements (308 sections) whose clauses
 share one long breach paragraph. Plain BM25 answers the pet question with breach
-paragraphs; deboil returns the pet clauses. The leases are mostly template text, so the
-demo turns off the default cap on flagged tokens. `scripts/make_leases.py` regenerates them.
+paragraphs; deboil returns the pet clauses. `scripts/make_leases.py` regenerates them.
 
 Input is a folder of `.txt`/`.md` files, a `.jsonl` file (`--text-field`) or a `.csv`
 file (`--column`). `--split paragraph | heading | article | regex:PATTERN` cuts

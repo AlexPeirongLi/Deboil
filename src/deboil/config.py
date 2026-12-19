@@ -26,8 +26,12 @@ class Config:
         allow: phrases that are never hidden.
         chinese_tokens: "bigrams" (overlapping character pairs) or "words"
             (rjieba segmentation, needs the ``cjk`` extra).
+        min_prominence: with min_share "auto", the most common count must be a
+            template peak at least this many times its neighbouring histogram
+            bins, or nothing is boilerplate; None turns the check off.
         max_flagged_share: with min_share "auto", raise the threshold until at
-            most this share of tokens is boilerplate; None turns the cap off.
+            most this share of tokens is boilerplate; None (the default) turns
+            the cap off.
     """
 
     ngram_length: int = 6
@@ -37,7 +41,8 @@ class Config:
     protect: list[str] = field(default_factory=lambda: ["generic"])
     allow: list[str] = field(default_factory=list)
     chinese_tokens: ChineseTokens = "bigrams"
-    max_flagged_share: float | None = 0.25
+    min_prominence: float | None = 2.0
+    max_flagged_share: float | None = None
 
     def __post_init__(self) -> None:
         self.validate()
@@ -58,6 +63,10 @@ class Config:
             raise DeboilError(
                 f'chinese_tokens must be "bigrams" or "words", got {self.chinese_tokens!r}'
             )
+        if self.min_prominence is not None and not (
+            isinstance(self.min_prominence, int | float) and self.min_prominence >= 1
+        ):
+            raise DeboilError(f"min_prominence must be None or >= 1, got {self.min_prominence!r}")
         if self.max_flagged_share is not None and not (
             isinstance(self.max_flagged_share, int | float) and 0 < self.max_flagged_share <= 1
         ):

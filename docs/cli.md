@@ -30,8 +30,10 @@ wording counts once per input document instead of once per section, so a phrase
 that one long document repeats in every article is not treated as boilerplate.
 The automatic threshold is then chosen from document counts.
 
-`--max-flagged-share SHARE | off` (default `0.25`): with automatic detection,
-raise the threshold until at most SHARE of tokens are flagged.
+`--min-prominence VALUE | off` (default `2`): with automatic detection, how
+sharply the copied template must stand out in the histogram; below that,
+nothing is hidden. `--max-flagged-share SHARE | off` (default `off`): raise the
+threshold until at most SHARE of tokens are flagged.
 
 ## Scan options
 

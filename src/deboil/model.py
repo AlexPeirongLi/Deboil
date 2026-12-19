@@ -113,7 +113,16 @@ class Deboil:
             documents,
             self._flagged_share_function(sections),
             self.config.max_flagged_share,
+            self.config.min_prominence,
         )
+        if detection.reason.startswith("auto: no template found"):
+            warnings.warn(
+                "no repeated template found, so nothing is treated as boilerplate and "
+                "search works like plain BM25; deboil helps collections built from "
+                "copied templates (see threshold_reason)",
+                DeboilWarning,
+                stacklevel=2,
+            )
         if detection.capped is not None:
             old_threshold, old_share, new_share = detection.capped
             warnings.warn(
