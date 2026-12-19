@@ -35,7 +35,10 @@ every sample and chunking we ran. It does not carry over to passage-level recall
 A pre-registered replication on 500 fresh NDA questions confirmed it: 0.32 to 0.65 (section 8).
 In contract sets where documents are already easy to tell apart (merger agreements, CUAD) there is
 nothing to gain, and passage recall did not improve anywhere. The automatic detector could not tell
-template-heavy collections from others, so the feature is an explicit opt-in.
+template-heavy collections from others, so the feature is an explicit opt-in. A follow-up that
+also scores whole documents reached 0.77 on the same questions and raised passage recall from 0.09
+to 0.45, but most of that gain comes from document scoring itself, not from boilerplate handling
+(section 8.1).
 
 deboil is therefore repositioned as a document-disambiguation aid for collections built from
 shared templates (NDAs, leases, standard agreements), not as a general fix for legislation.
@@ -319,6 +322,36 @@ collections, including the NDAs: even in a set of 95 NDAs built from shared temp
 fall away smoothly from the floor. Whether a collection is template-heavy cannot be read off this
 statistic, so the user has to say so.
 
+### 8.1 Follow-up: scoring whole documents
+
+The words that tell near-identical documents apart (party names, addresses) are spread across many
+sections, so no single section carries enough of them. A follow-up therefore scored whole
+documents with the same BM25 formula (term counts and lengths summed per document, IDF over
+documents) and combined the two scores:
+
+    section score / best section score + 2 × document score / best document score
+
+The weight of 2 was tuned on the 477 ContractNLI questions not used in the replication, and then
+tested once on the same 500 fresh questions. Unlike the replication above, this protocol was not
+written down in advance.
+
+| ContractNLI (500 fresh questions) | Right document@1 | Passage recall@8 |
+| --- | --- | --- |
+| Plain BM25 | 0.320 | 0.088 |
+| Template masking (weight-only) | 0.646 | 0.086 |
+| Plain BM25 + document scores | 0.680 | 0.446 |
+| Template masking + document scores | **0.774** | **0.448** |
+
+All differences against plain BM25 have p < 0.001, except passage recall for template masking
+alone. On CUAD, document scores raise passage recall from 0.043 to 0.094 (p < 0.001), and on MAUD
+from 0.003 to 0.022; adding template masking on top lowers both (CUAD 0.068, MAUD 0.002).
+
+Attribution matters here. **Most of the gain comes from document-level scoring, which has nothing
+to do with boilerplate** and works with plain BM25. Template masking adds about 9 points of
+right-document@1 on top of it on the NDAs, and nothing to passage recall. About 20% of the
+ContractNLI questions name parties that appear only in the file name, not the text, so text-only
+scoring tops out near 0.8.
+
 ## 9. What changes in the library
 
 - **Safe by default.** With default settings, deboil leaves search equal to plain BM25 unless a
@@ -328,12 +361,16 @@ statistic, so the user has to say so.
   with weight 0.2 and plain length. It is documented
   for one job: many documents built from the same template (NDAs, leases, standard agreements),
   where it helps find the right document, not the right passage.
+- **Document scores.** When the source document of each section is known, section scores can be
+  combined with whole-document scores (`SoftBM25.index(sections, documents=...)`,
+  `document_weight` 2 by default). The command line uses each input file as a document. This is
+  independent of boilerplate detection and gave the largest gains in section 8.1.
 - The default section length is the plain token count. Content-only length is no longer used.
 - The scan report, which shows which phrases repeat and how often, remains a working tool for
   inspecting a collection. Its value does not depend on the retrieval results.
 
 We do not claim that deboil improves retrieval or clustering on general legal collections, or
-that it improves passage-level retrieval anywhere.
+that template masking improves passage-level retrieval anywhere.
 
 ## 10. Limitations of this study
 
