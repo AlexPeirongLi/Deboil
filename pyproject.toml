@@ -36,6 +36,8 @@ dependencies = [
 
 [project.optional-dependencies]
 cjk = ["rjieba>=0.1"]
+langchain = ["langchain-core>=1.0,<2"]
+llamaindex = ["llama-index-core>=0.14,<0.15"]
 eval = ["bm25s>=0.2"]
 dev = [
     "pytest>=8",
@@ -47,7 +49,7 @@ dev = [
     "types-PyYAML",
     "bm25s>=0.2",
 ]
-all = ["deboil[cjk,eval]"]
+all = ["deboil[cjk,eval,langchain,llamaindex]"]
 
 [project.scripts]
 deboil = "deboil.cli:main"
@@ -94,3 +96,4 @@ ignore = ["RUF001", "RUF002", "RUF003"]
 [tool.mypy]
 strict = true
 files = ["src/deboil"]
+exclude = ["src/deboil/adapters/"]

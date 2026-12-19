@@ -39,6 +39,19 @@ Input is a folder of `.txt`/`.md` files, a `.jsonl` file (`--text-field`) or a `
 file (`--column`). `--split paragraph | heading | article | regex:PATTERN` cuts
 documents into sections; `article` uses the rule packs' patterns (第X条, Artigo X.º).
 
+## LangChain and LlamaIndex
+
+```python
+from deboil.adapters.langchain import DeboilEmbeddings, DeboilRetriever   # pip install "deboil[langchain]"
+
+retriever = DeboilRetriever.from_documents(documents, k=8)  # soft BM25, returns original documents
+embeddings = DeboilEmbeddings(OpenAIEmbeddings(), retriever.model)  # documents as hard text
+```
+
+`deboil.adapters.llamaindex` has `DeboilRetriever`, `DeboilEmbedding` and
+`DeboilNodeTransform` (`pip install "deboil[llamaindex]"`). Questions are embedded
+unchanged, and the LLM always gets the original text.
+
 ## Rule packs
 
 Rule packs are YAML files that say what must never be hidden (`protect`: standard
