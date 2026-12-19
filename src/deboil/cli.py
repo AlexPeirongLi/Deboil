@@ -387,6 +387,13 @@ def search(
     max_flagged_share: MaxFlaggedOption = "off",
     min_prominence: ProminenceOption = "2",
     templates: TemplatesOption = False,
+    document_weight: Annotated[
+        float | None,
+        typer.Option(
+            help="How much the whole input file's score counts next to the section's "
+            "(0 = off; default 2 with --templates, otherwise 0)."
+        ),
+    ] = None,
 ) -> None:
     """Search with soft BM25, optionally next to plain BM25."""
     if preview not in ("content", "original"):
@@ -406,9 +413,21 @@ def search(
         )
         texts = [section.text for section in sections]
         masks = model.transform(texts)
-        soft = SoftBM25(model).index_masks(masks).search(query, k)
+        documents = [section.document_id for section in sections]
+        if document_weight is None:
+            document_weight = 2.0 if templates else 0.0
+        # With document scores, the template picks the document and passages
+        # inside it are ranked on their full wording.
+        section_weight = 1.0 if templates and document_weight > 0 else None
+        soft = (
+            SoftBM25(model, document_weight=document_weight, section_weight=section_weight)
+            .index_masks(masks, documents=documents)
+            .search(query, k)
+        )
         plain = (
-            SoftBM25(model, weight=1.0, length="plain").index_masks(masks).search(query, k)
+            SoftBM25(model, weight=1.0, document_weight=document_weight)
+            .index_masks(masks, documents=documents)
+            .search(query, k)
             if compare
             else None
         )

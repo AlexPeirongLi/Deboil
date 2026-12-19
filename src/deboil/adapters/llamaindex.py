@@ -29,7 +29,11 @@ SHARE_KEY = "deboil_boilerplate_share"
 
 
 class DeboilRetriever(BaseRetriever):
-    """Soft BM25 over LlamaIndex nodes. Returns the original nodes with their scores."""
+    """Soft BM25 over LlamaIndex nodes. Returns the original nodes with their scores.
+
+    With ``score_documents=True`` nodes are grouped by their source document
+    (``ref_doc_id``) and whole documents are scored too.
+    """
 
     def __init__(
         self,
@@ -38,6 +42,9 @@ class DeboilRetriever(BaseRetriever):
         similarity_top_k: int = 4,
         weight: float = 0.2,
         length: LengthMode = "plain",
+        score_documents: bool = False,
+        document_weight: float = 2.0,
+        section_weight: float | None = None,
         **kwargs: Any,
     ) -> None:
         super().__init__(**kwargs)
@@ -47,7 +54,14 @@ class DeboilRetriever(BaseRetriever):
         if not self.model.is_fitted:
             self.model.fit(texts)
         self.similarity_top_k = similarity_top_k
-        self._index = SoftBM25(self.model, weight=weight, length=length).index(texts)
+        documents = [str(node.ref_doc_id) for node in self.nodes] if score_documents else None
+        self._index = SoftBM25(
+            self.model,
+            weight=weight,
+            length=length,
+            document_weight=document_weight,
+            section_weight=section_weight,
+        ).index(texts, documents=documents)
 
     def _retrieve(self, query_bundle: QueryBundle) -> list[NodeWithScore]:
         hits = self._index.search(query_bundle.query_str, self.similarity_top_k)

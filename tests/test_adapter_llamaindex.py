@@ -5,7 +5,7 @@ import pytest
 pytest.importorskip("llama_index.core")
 
 from llama_index.core.embeddings import MockEmbedding
-from llama_index.core.schema import MetadataMode, TextNode
+from llama_index.core.schema import MetadataMode, NodeRelationship, RelatedNodeInfo, TextNode
 
 from deboil import Deboil
 from deboil.adapters.llamaindex import (
@@ -72,3 +72,22 @@ def test_node_transform_hides_hard_text_from_llm_and_embedder(chinese_model):
     assert node.get_content(metadata_mode=MetadataMode.NONE) == toy_chinese.sections[0]
     DeboilNodeTransform(deboil_model=chinese_model)(nodes)
     assert node.excluded_llm_metadata_keys.count("deboil_hard_text") == 1
+
+
+def test_retriever_scores_whole_documents_by_source():
+    from tests.test_bm25 import template_contracts
+
+    sections, names = template_contracts()
+    nodes = [
+        TextNode(
+            text=text,
+            relationships={NodeRelationship.SOURCE: RelatedNodeInfo(node_id=name)},
+        )
+        for text, name in zip(sections, names, strict=True)
+    ]
+    query = "how many days written notice to end the Dunmore agreement"
+    model = Deboil(min_prominence=None)
+    grouped = DeboilRetriever(nodes, model, similarity_top_k=1, weight=1.0, score_documents=True)
+    assert grouped.retrieve(query)[0].node.ref_doc_id == "Dunmore"
+    ungrouped = DeboilRetriever(nodes, model, similarity_top_k=1, weight=1.0)
+    assert ungrouped.retrieve(query)[0].node.ref_doc_id == "Acme"

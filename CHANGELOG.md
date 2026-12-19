@@ -7,6 +7,23 @@ All notable changes are listed here. Versions follow [Semantic Versioning](https
 
 ### Changed
 
+- Search can score whole documents: pass `documents=` (the source of each section)
+  to `SoftBM25.index()`, and each section's score becomes its share of the best
+  section score plus `document_weight` (default 2) times its document's share of
+  the best document score. Opt-in: for collections where each answer sits in
+  one document (STARD, with answers across several laws, got worse). On by default
+  with `deboil search --templates` (`--document-weight`);
+  `document_key=` on the LangChain retriever, `score_documents=True` on the
+  LlamaIndex one. ContractNLI right document at rank 1: 0.320 plain, 0.646 with
+  templates, 0.774 with templates and document scores.
+- `section_weight` on `SoftBM25` and both retrievers: the boilerplate weight for
+  section scores alone. `deboil search --templates` uses 1.0, so the template only
+  steers the choice of document (ContractNLI top-8 recall 0.448 → 0.503, CUAD
+  0.068 → 0.096, right document 0.774 → 0.762).
+- Document names as a fallback (`match_document_names`, on with document scores):
+  a question word that occurs in no section and in exactly one document name
+  points to that document. ContractNLI right document 0.762 → 0.914; never fires
+  on CUAD or MAUD.
 - The automatic threshold is used only when the collection has a clear copied
   template (`min_prominence`, `--min-prominence`); otherwise nothing is hidden.
 - `Deboil.for_templates()` and `--templates` for collections built from one

@@ -150,6 +150,8 @@ YAML files with `protect` (never hidden: standard codes, article and law referen
 - IDF from the full text. Content-only IDF made boilerplate words look rare and was worse (Portuguese mean rank 6.12 against 3.75).
 - Lucene form without the (k1+1) factor, so scores match bm25s and Elasticsearch.
 - Own numpy code with precalculated scores, because bm25s has no option for per-word weights or custom lengths.
+- Document scores: when the index knows each section's source document, whole documents are scored with the same formula (term counts and lengths summed over the document, IDF over documents). A section's score is section / best section + `document_weight` (default 2) × document / best document. This was the largest gain for picking the right document among look-alikes (ContractNLI, 500 fresh questions: right document at rank 1 0.320 plain, 0.646 templates, 0.680 plain + document scores, 0.774 templates + document scores; top-8 character recall 0.088 → 0.448). It also raised top-8 recall on CUAD (0.043 → 0.094 plain) and MAUD (0.003 → 0.022 plain). Weights 0.5–2 were tried on the other questions; 2 kept the best recall. About 20% of ContractNLI questions name parties that appear only in the file name, so text alone cannot reach 1.0. It is opt-in because it hurts when answers span documents: STARD with articles grouped into their 1,258 laws, R@100 0.651 → 0.587 (p = 0.001), R@10 0.420 → 0.333. The CLI turns it on only with `--templates`; the adapters only when asked. Matching words unique to one file name added 4 points on ContractNLI but cost 6 on CUAD, so file names are not used. With document scores the boilerplate weight can differ between the two levels (`section_weight`): 0.2 for documents and 1.0 for sections kept the right document within noise (0.774 → 0.762) and raised top-8 recall on ContractNLI (0.448 → 0.503), CUAD (0.068 → 0.096) and MAUD (0.002 → 0.022), so `--templates` uses it.
+- Document names as a fallback: a question word that occurs in no section and in exactly one document name (split at separators and CamelCase, extension dropped) adds 1 to that document's relative score. Using all name words cost CUAD 6 points, because company names in file names also occur in the text; restricting to words absent from the text kept CUAD and MAUD unchanged (never fired) and took ContractNLI fresh questions from 0.762 to 0.914 (top-8 recall 0.503 → 0.603). The bonus of 1 was chosen on the other ContractNLI questions (0.5: 0.807, 1: 0.893, 2: 0.904).
 - Hybrid search: Reciprocal Rank Fusion, 1/(60 + rank). The index is linked to the model hash.
 
 ### Command-line tool
@@ -269,7 +271,7 @@ If neither passes, choose in week 3:
 
 ## Decisions log and open questions
 
-Sixteen design decisions are made; nine questions stay open, each with a proposed default to test in weeks 1–3.
+Eighteen design decisions are made; nine questions stay open, each with a proposed default to test in weeks 1–3.
 
 **Decided:**
 
@@ -291,6 +293,8 @@ Sixteen design decisions are made; nine questions stay open, each with a propose
 | Never ship dataset text | Licences |
 | Targets written before the first run | Prevents cherry-picking claims |
 | 4 core dependencies; hard text never goes to the LLM | Adoption; safety |
+| Document names only for question words absent from the text | ContractNLI 0.762 → 0.914; all name words cost CUAD 6 points |
+| Score whole documents next to sections when asked (weight 2; CLI: with `--templates`) | Right document at rank 1 on ContractNLI 0.646 → 0.774 with templates; top-8 recall up on ContractNLI, CUAD and MAUD; hurts STARD, where answers span laws |
 
 **Open questions:**
 
