@@ -1,5 +1,7 @@
 from collections import Counter
 
+import pytest
+
 from deboil.detect import (
     auto_floor,
     cap_threshold,
@@ -8,6 +10,7 @@ from deboil.detect import (
     covered_characters,
     detect,
     document_frequency,
+    peak_prominence,
     section_frequency,
 )
 
@@ -114,3 +117,27 @@ def test_detect_applies_the_cap_only_to_auto():
     capped = detect(texts * 3, 6, "auto", None, always_high, 0.25)
     assert capped.capped is not None
     assert capped.boilerplate == ()
+
+
+def test_peak_prominence():
+    sharp = Counter({3: 4, 8: 48})
+    assert peak_prominence(sharp, 8, 3) == float("inf")
+    smooth = Counter(dict.fromkeys(range(175, 260), 40))
+    smooth[192] = 45
+    assert peak_prominence(smooth, 192, 175) == pytest.approx(45 / 40)
+    variants = Counter({100: 300, 101: 290, 102: 280, 140: 20})
+    assert peak_prominence(variants, 100, 4) == 15
+
+
+def test_gate_rejects_weak_peaks():
+    runs = {f"run{index}": 8 for index in range(30)}
+    runs.update({f"noise{index}": 5 for index in range(20)})
+    frequency = Counter(runs)
+    assert choose_threshold(frequency, 40, "auto", min_prominence=1.4)[0] == 8
+    threshold, reason = choose_threshold(frequency, 40, "auto", min_prominence=2.0)
+    assert threshold == 41
+    assert reason.endswith("prominence 1.5, needs 2)")
+    small = Counter({f"run{index}": 8 for index in range(5)})
+    assert "fewer than 20 runs" in choose_threshold(small, 40, "auto", min_prominence=2.0)[1]
+    at_floor = Counter({f"run{index}": 3 for index in range(50)})
+    assert "fall away from the floor" in choose_threshold(at_floor, 40, "auto", min_prominence=2)[1]

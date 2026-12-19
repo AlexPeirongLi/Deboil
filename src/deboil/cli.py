@@ -55,6 +55,13 @@ CountByOption = Annotated[
     typer.Option(help="section or document: count each repeated run once per section or per file."),
 ]
 ColumnOption = Annotated[str, typer.Option(help="Text column in .csv input.")]
+ProminenceOption = Annotated[
+    str,
+    typer.Option(
+        help="With automatic detection, how sharply the repeated template must stand out "
+        "(default 2), or 'off' to flag the most common repeat even without a clear template."
+    ),
+]
 MaxFlaggedOption = Annotated[
     str,
     typer.Option(
@@ -107,14 +114,18 @@ def _load(
     text_field: str,
     column: str,
     count_by: str = "section",
-    max_flagged_share: str = "0.25",
+    max_flagged_share: str = "off",
+    min_prominence: str = "2",
 ) -> tuple[Deboil, list[Section]]:
     if count_by not in ("section", "document"):
         raise DeboilError(f"--count-by must be section or document, got {count_by!r}")
     if model_path is not None:
         model = Deboil.load(model_path)
     else:
-        settings: dict[str, Any] = {"max_flagged_share": _parse_share(max_flagged_share)}
+        settings: dict[str, Any] = {
+            "max_flagged_share": _parse_number(max_flagged_share, "--max-flagged-share"),
+            "min_prominence": _parse_number(min_prominence, "--min-prominence"),
+        }
         if protect:
             settings["protect"] = protect
         model = Deboil(**settings)
@@ -133,13 +144,13 @@ def _load(
     return model, sections
 
 
-def _parse_share(text: str) -> float | None:
+def _parse_number(text: str, option: str) -> float | None:
     if text.lower() == "off":
         return None
     try:
         return float(text)
     except ValueError:
-        raise DeboilError(f"--max-flagged-share must be a number or 'off', got {text!r}") from None
+        raise DeboilError(f"{option} must be a number or 'off', got {text!r}") from None
 
 
 def _fail(error: DeboilError) -> typer.Exit:
@@ -166,7 +177,8 @@ def scan(
     text_field: TextFieldOption = "text",
     column: ColumnOption = "text",
     count_by: CountByOption = "section",
-    max_flagged_share: MaxFlaggedOption = "0.25",
+    max_flagged_share: MaxFlaggedOption = "off",
+    min_prominence: ProminenceOption = "2",
 ) -> None:
     """Report the boilerplate in a collection."""
     if output_format not in ("terminal", "json", "html"):
@@ -175,7 +187,15 @@ def scan(
         raise typer.BadParameter("--format html needs --out FILE", param_hint="--out")
     try:
         model, sections = _load(
-            path, model_path, protect, split, text_field, column, count_by, max_flagged_share
+            path,
+            model_path,
+            protect,
+            split,
+            text_field,
+            column,
+            count_by,
+            max_flagged_share,
+            min_prominence,
         )
         texts = [section.text for section in sections]
         masks = model.transform(texts)
@@ -259,12 +279,21 @@ def clean(
     text_field: TextFieldOption = "text",
     column: ColumnOption = "text",
     count_by: CountByOption = "section",
-    max_flagged_share: MaxFlaggedOption = "0.25",
+    max_flagged_share: MaxFlaggedOption = "off",
+    min_prominence: ProminenceOption = "2",
 ) -> None:
     """Write text without boilerplate, for clustering and embeddings (never for the LLM)."""
     try:
         model, sections = _load(
-            path, model_path, protect, split, text_field, column, count_by, max_flagged_share
+            path,
+            model_path,
+            protect,
+            split,
+            text_field,
+            column,
+            count_by,
+            max_flagged_share,
+            min_prominence,
         )
         masks = model.transform([section.text for section in sections])
     except DeboilError as error:
@@ -300,12 +329,21 @@ def fit(
     text_field: TextFieldOption = "text",
     column: ColumnOption = "text",
     count_by: CountByOption = "section",
-    max_flagged_share: MaxFlaggedOption = "0.25",
+    max_flagged_share: MaxFlaggedOption = "off",
+    min_prominence: ProminenceOption = "2",
 ) -> None:
     """Learn the boilerplate of a collection and save the model."""
     try:
         model, sections = _load(
-            path, None, protect, split, text_field, column, count_by, max_flagged_share
+            path,
+            None,
+            protect,
+            split,
+            text_field,
+            column,
+            count_by,
+            max_flagged_share,
+            min_prominence,
         )
         model.save(model_path)
     except DeboilError as error:
@@ -329,14 +367,23 @@ def search(
     text_field: TextFieldOption = "text",
     column: ColumnOption = "text",
     count_by: CountByOption = "section",
-    max_flagged_share: MaxFlaggedOption = "0.25",
+    max_flagged_share: MaxFlaggedOption = "off",
+    min_prominence: ProminenceOption = "2",
 ) -> None:
     """Search with soft BM25, optionally next to plain BM25."""
     if preview not in ("content", "original"):
         raise typer.BadParameter("use content or original", param_hint="--preview")
     try:
         model, sections = _load(
-            path, model_path, protect, split, text_field, column, count_by, max_flagged_share
+            path,
+            model_path,
+            protect,
+            split,
+            text_field,
+            column,
+            count_by,
+            max_flagged_share,
+            min_prominence,
         )
         texts = [section.text for section in sections]
         masks = model.transform(texts)

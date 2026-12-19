@@ -36,7 +36,7 @@ def ranks_of_targets(model, toy, mode):
 @pytest.mark.parametrize("protect", [["generic"], ["zh-standards", "pt-law"]])
 def test_golden_numbers(toy_name, mode, top_one, mean_rank, protect):
     toy = TOY_SETS[toy_name]
-    model = Deboil(max_flagged_share=None, protect=protect).fit(toy.sections)
+    model = Deboil(protect=protect).fit(toy.sections)
     assert model.threshold == 8
     ranks = ranks_of_targets(model, toy, mode)
     assert sum(rank == 1 for rank in ranks) == top_one
@@ -44,7 +44,7 @@ def test_golden_numbers(toy_name, mode, top_one, mean_rank, protect):
 
 
 def test_soft_never_ranks_a_target_worse_on_chinese():
-    model = Deboil(max_flagged_share=None).fit(toy_chinese.sections)
+    model = Deboil().fit(toy_chinese.sections)
     plain = ranks_of_targets(model, toy_chinese, "plain")
     soft = ranks_of_targets(model, toy_chinese, "soft")
     assert all(s <= p for s, p in zip(soft, plain, strict=True))
@@ -52,6 +52,6 @@ def test_soft_never_ranks_a_target_worse_on_chinese():
 
 def test_rules_are_left_alone():
     for toy, rules in [(toy_chinese, toy_chinese.rules), (toy_portuguese, [])]:
-        model = Deboil(max_flagged_share=None).fit(toy.sections)
+        model = Deboil().fit(toy.sections)
         masks = model.transform(rules)
         assert all(mask.boilerplate_share == 0 for mask in masks)

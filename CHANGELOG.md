@@ -7,8 +7,10 @@ All notable changes are listed here. Versions follow [Semantic Versioning](https
 
 ### Changed
 
-- The automatic threshold is capped so that at most 25% of tokens are flagged
-  (`max_flagged_share`, `--max-flagged-share`; `None` or `off` turns it off).
+- The automatic threshold is used only when the collection has a clear copied
+  template (`min_prominence`, `--min-prominence`); otherwise nothing is hidden.
+- Optional cap on the share of flagged tokens (`max_flagged_share`,
+  `--max-flagged-share`, off by default).
 - Soft BM25 counts every token towards section length by default (`length="plain"`).
   Content-only length is still available as `length="content"`, also on both
   retriever adapters.

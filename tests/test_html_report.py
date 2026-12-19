@@ -24,9 +24,7 @@ def test_redacted_page_has_no_section_text(chinese_model):
 
 
 def test_highlight_marks_protected_atomic_and_boilerplate():
-    model = Deboil(max_flagged_share=None, protect=["generic", "pt-law"]).fit(
-        toy_portuguese.sections
-    )
+    model = Deboil(protect=["generic", "pt-law"]).fit(toy_portuguese.sections)
     text = "Paga 150 euros, nos termos do artigo 12.º, aplica-se."
     html = highlight(model.transform([text])[0])
     assert '<span class="protected">artigo 12.º</span>' in html
@@ -42,7 +40,7 @@ def test_highlight_escapes_and_keeps_line_breaks():
 
 def test_large_collections_show_a_sample():
     sections = [f"shared closing clause for item {number} of the list" for number in range(2100)]
-    model = Deboil(max_flagged_share=None).fit(sections)
+    model = Deboil(min_prominence=None).fit(sections)
     masks = model.transform(sections)
     page = render_html(model.scan(sections), masks)
     assert f"Showing a sample of {SIDE_BY_SIDE_SAMPLE} of 2,100 sections" in page
