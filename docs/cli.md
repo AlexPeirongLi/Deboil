@@ -78,7 +78,7 @@ rare word found in one section only points to a passage and does not count. If
 at least half the questions name a document, it suggests `--templates`. This
 matched the measured outcome on eleven question sets from eight collections; the
 collections where template mode does not help stayed at or below 16%. It is still
-a guess, so confirm with `--examples` when you can.
+a guess: use 50 or more questions, and confirm with `--examples` when you can.
 
 ## Scan options
 

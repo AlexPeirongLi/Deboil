@@ -126,12 +126,20 @@ def guess_mode(
     Matched the measured outcome on eleven question sets from eight collections
     (NDAs, CUAD, MAUD, LegalBench-RAG help; statutes, privacy policies, 10-K filings,
     news do not; those stayed at or below 16% against 50%). Prefer ``choose_mode``
-    when you have answers.
+    when you have answers. Use 50 or more questions: with 20, a sample from the
+    collection closest to the line got the full set's answer 87% of the time.
     """
     if not questions:
         raise DeboilError("guess_mode() needs at least one question")
     if len(documents) != len(sections):
         raise DeboilError(f"{len(documents)} document names for {len(sections)} sections")
+    if len(questions) < RECOMMENDED_EXAMPLES:
+        warnings.warn(
+            f"only {len(questions)} questions; with fewer than {RECOMMENDED_EXAMPLES} the "
+            "guess can go either way on collections near the line",
+            DeboilWarning,
+            stacklevel=2,
+        )
     if len(set(documents)) == len(documents):
         return ModeGuess("plain", len(questions), 0.0)
     section_counts: dict[str, Counter[str]] = {}

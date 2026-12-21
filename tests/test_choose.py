@@ -145,6 +145,7 @@ def test_check_command(tmp_path):
     assert missing.exit_code == 1
 
 
+@pytest.mark.filterwarnings("ignore:only \\d+ questions")
 def test_guess_mode_reads_whether_questions_name_a_document():
     sections, _, documents, examples = look_alike_agreements()
     named = [example.question for example in examples]
@@ -156,6 +157,7 @@ def test_guess_mode_reads_whether_questions_name_a_document():
     assert guess_mode(sections, documents, unnamed).mode == "plain"
 
 
+@pytest.mark.filterwarnings("ignore:only \\d+ questions")
 def test_guess_mode_ignores_rare_words_that_point_to_one_passage():
     sections, _, documents, _ = look_alike_agreements()
     sections[7] += " including the zeppelin hangar"
@@ -165,6 +167,7 @@ def test_guess_mode_ignores_rare_words_that_point_to_one_passage():
     assert guess_mode(sections, documents, questions).naming_rate == 1.0
 
 
+@pytest.mark.filterwarnings("ignore:only \\d+ questions")
 def test_guess_mode_needs_documents_with_several_sections():
     sections, ids, _, examples = look_alike_agreements()
     guess = guess_mode(sections, ids, [example.question for example in examples])
@@ -174,6 +177,17 @@ def test_guess_mode_needs_documents_with_several_sections():
         guess_mode(sections, ids, [])
 
 
+def test_guess_mode_warns_with_few_questions():
+    sections, _, documents, examples = look_alike_agreements()
+    questions = [example.question for example in examples]
+    with pytest.warns(DeboilWarning, match="only 30 questions"):
+        guess_mode(sections, documents, questions)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", DeboilWarning)
+        guess_mode(sections, documents, questions * 2)
+
+
+@pytest.mark.filterwarnings("ignore:only \\d+ questions")
 def test_check_command_with_questions_only(tmp_path):
     sections, _, documents, examples = look_alike_agreements()
     folder = tmp_path / "agreements"
