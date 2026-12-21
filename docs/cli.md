@@ -61,7 +61,11 @@ known answers each puts in the top k. Each line of the file is one example:
 ```
 
 `relevant` lists section ids (`file.txt#3` after splitting) or file names; a
-file name counts as found when any of its sections is in the top k. Template
+file name counts as found when any of its sections is in the top k. Label at the
+level you care about: if you need the right passage, list sections. Template
+mode often finds the right file while ranking the passages inside it worse, so
+file labels can recommend it where passages lose (on BSARD statutes, deciding on
+files cost 0.8 points of recall@100; deciding on passages, 0.4). Template
 mode is recommended only if it finds more answers on average and wins on at
 least two more questions than it loses. Use 50 or more examples: with fewer,
 the choice can go either way when the two modes are close.

@@ -113,7 +113,9 @@ def choose_mode(
     ``ids`` names each section (default: its position as a string). An example's
     relevant id matches a section with that id or, when ``documents`` is given, a
     section of the document with that name. With ``documents``, template mode also
-    scores whole documents, as ``deboil search --templates`` does.
+    scores whole documents, as ``deboil search --templates`` does. Label examples
+    at the level you need: template mode can find the right document while ranking
+    its passages worse, so document labels may recommend it where passages lose.
 
     Measured on fresh questions with 50 examples: CUAD kept 93% of template mode's
     gain, while on BSARD and PrivacyQA, where template mode hurts, the expected
