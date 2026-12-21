@@ -1,4 +1,4 @@
-"""Command-line interface: ``deboil scan | clean | fit | search | allow``.
+"""Command-line interface: ``deboil scan | clean | fit | search | check | allow``.
 
 Exit codes: 0 OK, 1 error, 2 wrong usage, 3 ``--fail-above`` limit passed.
 """
@@ -17,6 +17,7 @@ import yaml
 from rich.console import Console
 from rich.table import Table
 
+from deboil.choose import choose_mode, read_examples
 from deboil.errors import DeboilError
 from deboil.io import Section, read_documents, split_documents
 from deboil.mask import Mask
@@ -452,6 +453,51 @@ def search(
         row.append(cell(soft[rank].position, soft[rank].score))
         table.add_row(*row)
     console.print(table)
+
+
+@app.command()
+def check(
+    path: PathArgument,
+    examples: Annotated[
+        Path,
+        typer.Option(
+            help='Example questions, .jsonl: {"question": ..., "relevant": [section or file ids]}.'
+        ),
+    ],
+    k: Annotated[int, typer.Option("-k", help="Results per question to look at.")] = 10,
+    protect: ProtectOption = None,
+    split: SplitOption = "none",
+    text_field: TextFieldOption = "text",
+    column: ColumnOption = "text",
+) -> None:
+    """Try plain search and --templates on your example questions and say which to use."""
+    try:
+        settings: dict[str, Any] = {"protect": protect} if protect else {}
+        rules = Deboil(**settings).rules
+        sections = split_documents(
+            read_documents(path, text_field=text_field, column=column), split, rules
+        )
+        choice = choose_mode(
+            [section.text for section in sections],
+            read_examples(examples),
+            ids=[section.id for section in sections],
+            documents=[section.document_id for section in sections],
+            k=k,
+            protect=protect,
+        )
+    except DeboilError as error:
+        raise _fail(error) from error
+    table = Table(title=f"{choice.examples} example questions, top {choice.k} results")
+    table.add_column("mode")
+    table.add_column("answers found", justify="right")
+    table.add_row("plain search", f"{choice.plain_score:.1%}")
+    table.add_row("--templates", f"{choice.templates_score:.1%}")
+    console.print(table)
+    console.print(f"template mode won {choice.wins}, lost {choice.losses}, tied {choice.ties}")
+    if choice.mode == "templates":
+        console.print("[bold]Use --templates[/bold] for this collection.")
+    else:
+        console.print("[bold]Keep plain search[/bold] (the default) for this collection.")
 
 
 @app.command()

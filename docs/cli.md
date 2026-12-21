@@ -6,6 +6,7 @@
 | `deboil clean PATH --out OUT` | Writes hard text as JSONL (id, text, hard_text, share, spans) or one .txt per section |
 | `deboil fit PATH --model m.deboil` | Saves the model; the other commands accept `--model` and warn once more than 20% of the sections are new |
 | `deboil search PATH "question" --compare` | Plain BM25 and deboil side by side |
+| `deboil check PATH --examples q.jsonl` | Tries plain search and `--templates` on your example questions and says which to use |
 | `deboil allow "phrase" --pack my.yaml` | Adds a phrase that must never be hidden |
 | `deboil packs` | Lists the built-in rule packs |
 
@@ -48,6 +49,22 @@ document among look-alikes; it does not help find the passage.
 sharply the copied template must stand out in the histogram; below that,
 nothing is hidden. `--max-flagged-share SHARE | off` (default `off`): raise the
 threshold until at most SHARE of tokens are flagged.
+
+## Choosing a mode with `check`
+
+`deboil check PATH --examples questions.jsonl [-k 10]` runs every example
+question with plain search and with `--templates`, and counts how many of the
+known answers each puts in the top k. Each line of the file is one example:
+
+```json
+{"question": "Does the NDA with Acme let them keep copies?", "relevant": ["acme-nda.txt"]}
+```
+
+`relevant` lists section ids (`file.txt#3` after splitting) or file names; a
+file name counts as found when any of its sections is in the top k. Template
+mode is recommended only if it finds more answers on average and wins on at
+least two more questions than it loses. Use 50 or more examples: with fewer,
+the choice can go either way when the two modes are close.
 
 ## Scan options
 

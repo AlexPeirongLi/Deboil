@@ -46,6 +46,15 @@ document at rank 1 to 91.4% and top-8 recall to 60.3%. It never fired on CUAD or
 MAUD, whose company names are in the text. It reads file names as text, so turn
 it off with `match_document_names=False` when names are hashes, numbers or misleading.
 
+Not sure whether your collection is one of these? Give deboil 50 or so example
+questions with known answers and it tries both: `deboil check corpus/ --examples
+questions.jsonl` (or `choose_mode()` in Python) recommends `--templates` only if
+it finds more answers on average and wins on clearly more questions than it
+loses. Whether repeated wording is noise or the thing people search for depends
+on the questions, so it is decided on questions, not on the text. On fresh
+benchmark questions it kept 93% of the gain on CUAD and cut the cost on BSARD
+(statutes, where template mode hurts) from -4.7 to -0.4 points of recall@100.
+
 Status: early development. Documentation: <https://alexpeirongli.github.io/deboil/>
 
 ## Install
@@ -71,6 +80,7 @@ clean = [mask.hard_text() for mask in masks]   # for clustering and embeddings o
 ```bash
 deboil scan examples/leases --split heading   # what repeats, and where
 deboil search examples/leases "what happens if the tenant keeps a pet without permission" --split heading --compare
+deboil check corpus/ --examples questions.jsonl          # plain search or --templates?
 deboil fit corpus/ --model corpus.deboil                  # save the model
 deboil clean corpus/ --model corpus.deboil --out clean.jsonl
 deboil scan corpus/ --fail-above 0.4                      # exit code 3 in CI if too much boilerplate

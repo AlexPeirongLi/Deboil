@@ -19,4 +19,5 @@ identical wording. It is the wrong tool when:
   It can read oddly and must never be passed to an LLM or shown as a quote.
 
 If you are unsure, `deboil scan --format html` shows exactly what would be
-hidden in your own data.
+hidden in your own data, and `deboil check --examples questions.jsonl` tries
+both modes on questions you already know the answers to.

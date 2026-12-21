@@ -5,6 +5,13 @@ All notable changes are listed here. Versions follow [Semantic Versioning](https
 
 ## Unreleased
 
+### Added
+
+- `deboil check PATH --examples questions.jsonl` and `choose_mode()`: run plain
+  search and template mode on example questions with known answers and recommend
+  one. Template mode is chosen only if it finds more answers on average and wins
+  on at least two more questions than it loses. Warns below 50 examples.
+
 ### Changed
 
 - Search can score whole documents: pass `documents=` (the source of each section)

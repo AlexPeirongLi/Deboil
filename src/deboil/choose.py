@@ -1,0 +1,179 @@
+"""Choose between plain search and template mode from a few example questions.
+
+Whether repeated wording is noise or signal depends on what people ask, not on
+the text: the same wording is noise between look-alike NDAs and signal between
+articles of one law. So the choice is made on example questions with known
+answers. Both modes search the collection; template mode is chosen only if it
+does better on average and wins on at least ``MIN_WIN_MARGIN`` more examples
+than it loses.
+"""
+
+from __future__ import annotations
+
+import json
+import warnings
+from collections.abc import Sequence
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, Literal
+
+from deboil.errors import DeboilError
+from deboil.model import Deboil, DeboilWarning
+from deboil.score import SoftBM25
+
+MIN_WIN_MARGIN = 2
+RECOMMENDED_EXAMPLES = 50
+
+Mode = Literal["plain", "templates"]
+
+
+@dataclass(frozen=True)
+class Example:
+    """A question and the ids of the sections (or documents) that answer it."""
+
+    question: str
+    relevant: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class ModeChoice:
+    """The chosen mode and the comparison behind it.
+
+    Scores are the mean share of relevant ids found in the top ``k`` results.
+    """
+
+    mode: Mode
+    examples: int
+    k: int
+    plain_score: float
+    templates_score: float
+    wins: int
+    losses: int
+    ties: int
+
+    @property
+    def reason(self) -> str:
+        compared = (
+            f"on {self.examples} examples, template mode found {self.templates_score:.1%} "
+            f"of the answers in the top {self.k} against {self.plain_score:.1%} for plain "
+            f"search; it won {self.wins}, lost {self.losses} and tied {self.ties}"
+        )
+        if self.mode == "templates":
+            return f"use template mode: {compared}"
+        return f"keep plain search: {compared}"
+
+
+def read_examples(path: str | Path) -> list[Example]:
+    """Read example questions from .jsonl: one {"question": ..., "relevant": [...]} per line."""
+    location = Path(path)
+    try:
+        lines = location.read_text(encoding="utf-8-sig").splitlines()
+    except (OSError, UnicodeDecodeError) as error:
+        raise DeboilError(f"cannot read {location}: {error}") from error
+    examples: list[Example] = []
+    for line_number, line in enumerate(lines, 1):
+        if not line.strip():
+            continue
+        try:
+            row = json.loads(line)
+        except json.JSONDecodeError as error:
+            raise DeboilError(f"{location}:{line_number}: invalid JSON: {error}") from error
+        question = row.get("question") if isinstance(row, dict) else None
+        relevant = row.get("relevant") if isinstance(row, dict) else None
+        if isinstance(relevant, str):
+            relevant = [relevant]
+        if not isinstance(question, str) or not isinstance(relevant, list) or not relevant:
+            raise DeboilError(
+                f'{location}:{line_number}: need "question" (text) and "relevant" (a list of ids)'
+            )
+        examples.append(Example(question, tuple(str(item) for item in relevant)))
+    return examples
+
+
+def decide(differences: Sequence[float]) -> Mode:
+    """Template mode only if it helps on average and wins clearly more often than it loses."""
+    if not differences:
+        return "plain"
+    wins = sum(1 for difference in differences if difference > 0)
+    losses = sum(1 for difference in differences if difference < 0)
+    mean = sum(differences) / len(differences)
+    return "templates" if mean > 0 and wins - losses >= MIN_WIN_MARGIN else "plain"
+
+
+def choose_mode(
+    sections: Sequence[str],
+    examples: Sequence[Example],
+    ids: Sequence[str] | None = None,
+    documents: Sequence[str] | None = None,
+    k: int = 10,
+    protect: list[str] | None = None,
+) -> ModeChoice:
+    """Compare plain search with template mode on ``examples`` and pick one.
+
+    ``ids`` names each section (default: its position as a string). An example's
+    relevant id matches a section with that id or, when ``documents`` is given, a
+    section of the document with that name. With ``documents``, template mode also
+    scores whole documents, as ``deboil search --templates`` does.
+
+    Measured on fresh questions with 50 examples: CUAD kept 93% of template mode's
+    gain, while on BSARD and PrivacyQA, where template mode hurts, the expected
+    cost fell from -0.047 and -0.005 to -0.004 and -0.001.
+    """
+    if not examples:
+        raise DeboilError("choose_mode() needs at least one example question")
+    if k < 1:
+        raise DeboilError(f"k must be at least 1, got {k}")
+    names = list(ids) if ids is not None else [str(position) for position in range(len(sections))]
+    if len(names) != len(sections):
+        raise DeboilError(f"{len(names)} ids for {len(sections)} sections")
+    if documents is not None and len(documents) != len(sections):
+        raise DeboilError(f"{len(documents)} document names for {len(sections)} sections")
+    known = set(names) | set(documents or ())
+    unknown = sorted({item for example in examples for item in example.relevant} - known)
+    if unknown:
+        raise DeboilError(f"example answers name unknown sections or documents: {unknown[:5]}")
+    if len(examples) < RECOMMENDED_EXAMPLES:
+        warnings.warn(
+            f"only {len(examples)} examples; with fewer than {RECOMMENDED_EXAMPLES} the "
+            "choice can go either way on collections where the two modes are close",
+            DeboilWarning,
+            stacklevel=2,
+        )
+
+    settings: dict[str, Any] = {"protect": protect} if protect else {}
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", DeboilWarning)
+        plain_model = Deboil(**settings).fit(sections)
+        template_model = Deboil.for_templates(**settings).fit(sections)
+    plain = SoftBM25(plain_model, weight=1.0).index_masks(plain_model.transform(sections))
+    template = SoftBM25(
+        template_model,
+        section_weight=1.0 if documents is not None else None,
+        document_weight=2.0 if documents is not None else 0.0,
+    ).index_masks(template_model.transform(sections), documents=documents)
+
+    def found(engine: SoftBM25, example: Example) -> float:
+        hits = engine.search(example.question, k)
+        matched: set[str] = set()
+        for hit in hits:
+            matched.add(names[hit.position])
+            if documents is not None:
+                matched.add(documents[hit.position])
+        relevant = set(example.relevant)
+        return len(relevant & matched) / len(relevant) if relevant else 0.0
+
+    plain_scores = [found(plain, example) for example in examples]
+    template_scores = [found(template, example) for example in examples]
+    differences = [
+        after - before for before, after in zip(plain_scores, template_scores, strict=True)
+    ]
+    return ModeChoice(
+        mode=decide(differences),
+        examples=len(examples),
+        k=k,
+        plain_score=sum(plain_scores) / len(examples),
+        templates_score=sum(template_scores) / len(examples),
+        wins=sum(1 for difference in differences if difference > 0),
+        losses=sum(1 for difference in differences if difference < 0),
+        ties=sum(1 for difference in differences if difference == 0),
+    )
