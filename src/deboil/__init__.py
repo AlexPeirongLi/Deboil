@@ -2,7 +2,7 @@
 
 from importlib.metadata import PackageNotFoundError, version
 
-from deboil.choose import Example, ModeChoice, choose_mode
+from deboil.choose import Example, ModeChoice, ModeGuess, choose_mode, guess_mode
 from deboil.config import Config
 from deboil.errors import (
     DeboilError,
@@ -41,6 +41,7 @@ __all__ = [
     "Hit",
     "Mask",
     "ModeChoice",
+    "ModeGuess",
     "ModelVersionError",
     "NotFittedError",
     "PhraseFamily",
@@ -53,6 +54,7 @@ __all__ = [
     "builtin_pack_names",
     "choose_mode",
     "confusable_pairs",
+    "guess_mode",
     "hard_text",
     "load_rulepacks",
     "phrase_families",

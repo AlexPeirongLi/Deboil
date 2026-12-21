@@ -20,6 +20,7 @@ from typing import Any, Literal
 from deboil.errors import DeboilError
 from deboil.model import Deboil, DeboilWarning
 from deboil.score import SoftBM25
+from deboil.score.bm25 import query_tokens
 
 MIN_STANDARD_ERRORS = 1.0
 RECOMMENDED_EXAMPLES = 50
@@ -88,6 +89,59 @@ def read_examples(path: str | Path) -> list[Example]:
             )
         examples.append(Example(question, tuple(str(item) for item in relevant)))
     return examples
+
+
+NAMING_RATE_THRESHOLD = 0.5
+MAX_NAMING_DOCUMENTS = 2
+
+
+@dataclass(frozen=True)
+class ModeGuess:
+    """A rough choice from questions without answers: do they name a document?"""
+
+    mode: Mode
+    questions: int
+    naming_rate: float
+
+    @property
+    def reason(self) -> str:
+        share = f"{self.naming_rate:.0%} of {self.questions} questions name a document"
+        if self.mode == "templates":
+            return f"try template mode: {share}"
+        return f"keep plain search: only {share}"
+
+
+def guess_mode(
+    sections: Sequence[str], documents: Sequence[str], questions: Sequence[str]
+) -> ModeGuess:
+    """Guess the mode from questions without answers.
+
+    A question names a document when it contains a word (letters only, longer than
+    two characters) that appears in no more than two documents. Template mode helps
+    when most questions do: they say which of the look-alike documents they mean.
+    Matched the measured outcome on seven sets from five collections (NDAs, CUAD,
+    MAUD help; Belgian statutes, 10-K filings do not), but with few collections and
+    statutes close to the line (43-46% against 50%). Prefer ``choose_mode`` when you
+    have answers.
+    """
+    if not questions:
+        raise DeboilError("guess_mode() needs at least one question")
+    if len(documents) != len(sections):
+        raise DeboilError(f"{len(documents)} document names for {len(sections)} sections")
+    if len(set(documents)) == len(documents):
+        return ModeGuess("plain", len(questions), 0.0)
+    owners: dict[str, set[str]] = {}
+    for section, document in zip(sections, documents, strict=True):
+        for word in set(query_tokens(section)):
+            owners.setdefault(word, set()).add(document)
+    named = 0
+    for question in questions:
+        words = [word for word in query_tokens(question) if word.isalpha() and len(word) > 2]
+        if any(0 < len(owners.get(word, ())) <= MAX_NAMING_DOCUMENTS for word in words):
+            named += 1
+    rate = named / len(questions)
+    mode: Mode = "templates" if rate >= NAMING_RATE_THRESHOLD else "plain"
+    return ModeGuess(mode, len(questions), rate)
 
 
 def decide(differences: Sequence[float]) -> Mode:

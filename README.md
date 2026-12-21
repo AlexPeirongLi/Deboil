@@ -53,7 +53,8 @@ it finds clearly more answers (mean gain above one standard error). Whether repe
 on the questions, so it is decided on questions, not on the text. On fresh
 benchmark questions it kept 96% of the gain on CUAD and 93% on MAUD, and cut the
 cost on BSARD (statutes, where template mode hurts) from -4.7 to -0.1 points of
-recall@100.
+recall@100. Without answers, `--questions questions.txt` gives a rougher guess
+from whether your questions name the document they mean.
 
 Status: early development. Documentation: <https://alexpeirongli.github.io/deboil/>
 

@@ -17,7 +17,7 @@ import yaml
 from rich.console import Console
 from rich.table import Table
 
-from deboil.choose import choose_mode, read_examples
+from deboil.choose import choose_mode, guess_mode, read_examples
 from deboil.errors import DeboilError
 from deboil.io import Section, read_documents, split_documents
 from deboil.mask import Mask
@@ -459,11 +459,15 @@ def search(
 def check(
     path: PathArgument,
     examples: Annotated[
-        Path,
+        Path | None,
         typer.Option(
             help='Example questions, .jsonl: {"question": ..., "relevant": [section or file ids]}.'
         ),
-    ],
+    ] = None,
+    questions: Annotated[
+        Path | None,
+        typer.Option(help="Questions without answers, one per line: a rougher guess."),
+    ] = None,
     k: Annotated[int, typer.Option("-k", help="Results per question to look at.")] = 10,
     protect: ProtectOption = None,
     split: SplitOption = "none",
@@ -471,12 +475,33 @@ def check(
     column: ColumnOption = "text",
 ) -> None:
     """Try plain search and --templates on your example questions and say which to use."""
+    if examples is not None and questions is not None:
+        raise typer.BadParameter(
+            "give --examples or --questions, not both", param_hint="--examples"
+        )
     try:
         settings: dict[str, Any] = {"protect": protect} if protect else {}
         rules = Deboil(**settings).rules
         sections = split_documents(
             read_documents(path, text_field=text_field, column=column), split, rules
         )
+        if questions is not None:
+            lines = _read_lines(questions)
+            guess = guess_mode(
+                [section.text for section in sections],
+                [section.document_id for section in sections],
+                lines,
+            )
+            console.print(
+                f"{guess.naming_rate:.0%} of {guess.questions} questions name a document."
+            )
+            if guess.mode == "templates":
+                console.print("[bold]Try --templates[/bold]; confirm with --examples if you can.")
+            else:
+                console.print("[bold]Keep plain search[/bold] (the default) for this collection.")
+            return
+        if examples is None:
+            raise typer.BadParameter("give --examples or --questions", param_hint="--examples")
         choice = choose_mode(
             [section.text for section in sections],
             read_examples(examples),
@@ -498,6 +523,17 @@ def check(
         console.print("[bold]Use --templates[/bold] for this collection.")
     else:
         console.print("[bold]Keep plain search[/bold] (the default) for this collection.")
+
+
+def _read_lines(path: Path) -> list[str]:
+    try:
+        text = path.read_text(encoding="utf-8-sig")
+    except (OSError, UnicodeDecodeError) as error:
+        raise DeboilError(f"cannot read {path}: {error}") from error
+    lines = [line.strip() for line in text.splitlines() if line.strip()]
+    if not lines:
+        raise DeboilError(f"{path} has no questions")
+    return lines
 
 
 @app.command()

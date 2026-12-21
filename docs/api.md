@@ -21,6 +21,10 @@ a note in the changelog.
 
 ::: deboil.ModeChoice
 
+::: deboil.guess_mode
+
+::: deboil.ModeGuess
+
 ::: deboil.hard_text
 
 ::: deboil.similarity_matrix

@@ -70,6 +70,13 @@ mode is recommended only if its average gain is more than one standard error
 above zero. Use 50 or more examples: with fewer,
 the choice can go either way when the two modes are close.
 
+Without answers, `deboil check PATH --questions questions.txt` (one question
+per line) gives a rougher guess: it counts the questions that contain a word
+found in at most two of your files, that is, questions that say which document
+they mean. If at least half do, it suggests `--templates`. This matched the
+measured outcome on seven question sets from five collections, but statutes sat
+close to the line (43-46%), so confirm with `--examples` when you can.
+
 ## Scan options
 
 - `--format terminal | json | html` (`html` needs `--out`)

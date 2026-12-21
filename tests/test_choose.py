@@ -5,7 +5,7 @@ import warnings
 import pytest
 from typer.testing import CliRunner
 
-from deboil import DeboilError, DeboilWarning, Example, choose_mode
+from deboil import DeboilError, DeboilWarning, Example, choose_mode, guess_mode
 from deboil.choose import decide, read_examples
 from deboil.cli import app
 
@@ -139,3 +139,42 @@ def test_check_command(tmp_path):
     missing_path = str(tmp_path / "none.jsonl")
     missing = CliRunner().invoke(app, ["check", str(folder), "--examples", missing_path])
     assert missing.exit_code == 1
+
+
+def test_guess_mode_reads_whether_questions_name_a_document():
+    sections, _, documents, examples = look_alike_agreements()
+    named = [example.question for example in examples]
+    guess = guess_mode(sections, documents, named)
+    assert guess.mode == "templates"
+    assert guess.naming_rate == 1.0
+    assert guess.reason.startswith("try template mode")
+    unnamed = ["Must confidential information be returned after termination?"] * 10
+    assert guess_mode(sections, documents, unnamed).mode == "plain"
+
+
+def test_guess_mode_needs_documents_with_several_sections():
+    sections, ids, _, examples = look_alike_agreements()
+    guess = guess_mode(sections, ids, [example.question for example in examples])
+    assert guess.mode == "plain"
+    assert guess.reason.startswith("keep plain search")
+    with pytest.raises(DeboilError, match="at least one"):
+        guess_mode(sections, ids, [])
+
+
+def test_check_command_with_questions_only(tmp_path):
+    sections, _, documents, examples = look_alike_agreements()
+    folder = tmp_path / "agreements"
+    folder.mkdir()
+    texts: dict[str, list[str]] = {}
+    for section, document in zip(sections, documents, strict=True):
+        texts.setdefault(document, []).append(section)
+    for document, parts in texts.items():
+        (folder / document).write_text("\n\n".join(parts), encoding="utf-8")
+    question_path = tmp_path / "questions.txt"
+    question_path.write_text("\n".join(example.question for example in examples), encoding="utf-8")
+    arguments = ["--questions", str(question_path), "--split", "paragraph"]
+    result = CliRunner().invoke(app, ["check", str(folder), *arguments])
+    assert result.exit_code == 0, result.output
+    assert "Try --templates" in result.output
+    neither = CliRunner().invoke(app, ["check", str(folder)])
+    assert neither.exit_code == 2
