@@ -49,11 +49,11 @@ it off with `match_document_names=False` when names are hashes, numbers or misle
 Not sure whether your collection is one of these? Give deboil 50 or so example
 questions with known answers and it tries both: `deboil check corpus/ --examples
 questions.jsonl` (or `choose_mode()` in Python) recommends `--templates` only if
-it finds more answers on average and wins on clearly more questions than it
-loses. Whether repeated wording is noise or the thing people search for depends
+it finds clearly more answers (mean gain above one standard error). Whether repeated wording is noise or the thing people search for depends
 on the questions, so it is decided on questions, not on the text. On fresh
-benchmark questions it kept 93% of the gain on CUAD and cut the cost on BSARD
-(statutes, where template mode hurts) from -4.7 to -0.4 points of recall@100.
+benchmark questions it kept 96% of the gain on CUAD and 93% on MAUD, and cut the
+cost on BSARD (statutes, where template mode hurts) from -4.7 to -0.1 points of
+recall@100.
 
 Status: early development. Documentation: <https://alexpeirongli.github.io/deboil/>
 

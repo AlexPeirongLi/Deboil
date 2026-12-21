@@ -66,8 +66,8 @@ level you care about: if you need the right passage, list sections. Template
 mode often finds the right file while ranking the passages inside it worse, so
 file labels can recommend it where passages lose (on BSARD statutes, deciding on
 files cost 0.8 points of recall@100; deciding on passages, 0.4). Template
-mode is recommended only if it finds more answers on average and wins on at
-least two more questions than it loses. Use 50 or more examples: with fewer,
+mode is recommended only if its average gain is more than one standard error
+above zero. Use 50 or more examples: with fewer,
 the choice can go either way when the two modes are close.
 
 ## Scan options

@@ -46,11 +46,14 @@ def look_alike_agreements(count=30):
     return sections, ids, documents, examples
 
 
-def test_decide_needs_a_better_mean_and_clearly_more_wins():
+def test_decide_needs_a_gain_above_one_standard_error():
     assert decide([0.5, 0.5, 0.0]) == "templates"
+    assert decide([0.5, 0.5, 0.5]) == "templates"
     assert decide([0.5, 0.0, 0.0]) == "plain"
-    assert decide([1.0, 1.0, -0.1, -0.1, -0.1]) == "plain"
+    assert decide([1.0, -0.9, 0.1, -0.1]) == "plain"
     assert decide([0.1, 0.1, 0.1, -1.0]) == "plain"
+    assert decide([0.0, 0.0, 0.0]) == "plain"
+    assert decide([1.0]) == "plain"
     assert decide([]) == "plain"
 
 

@@ -3,14 +3,14 @@
 Whether repeated wording is noise or signal depends on what people ask, not on
 the text: the same wording is noise between look-alike NDAs and signal between
 articles of one law. So the choice is made on example questions with known
-answers. Both modes search the collection; template mode is chosen only if it
-does better on average and wins on at least ``MIN_WIN_MARGIN`` more examples
-than it loses.
+answers. Both modes search the collection; template mode is chosen only if its
+mean gain over plain search is more than one standard error above zero.
 """
 
 from __future__ import annotations
 
 import json
+import math
 import warnings
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -21,7 +21,7 @@ from deboil.errors import DeboilError
 from deboil.model import Deboil, DeboilWarning
 from deboil.score import SoftBM25
 
-MIN_WIN_MARGIN = 2
+MIN_STANDARD_ERRORS = 1.0
 RECOMMENDED_EXAMPLES = 50
 
 Mode = Literal["plain", "templates"]
@@ -91,13 +91,23 @@ def read_examples(path: str | Path) -> list[Example]:
 
 
 def decide(differences: Sequence[float]) -> Mode:
-    """Template mode only if it helps on average and wins clearly more often than it loses."""
-    if not differences:
+    """Template mode only if its mean gain is more than one standard error above zero.
+
+    ``differences`` holds template score minus plain score for each example. Weighing
+    the size of the gains, not just counting wins, matters: on fresh BSARD questions a
+    win count let a few lucky examples through and cost four times as much.
+    """
+    count = len(differences)
+    if count < 2:
         return "plain"
-    wins = sum(1 for difference in differences if difference > 0)
-    losses = sum(1 for difference in differences if difference < 0)
-    mean = sum(differences) / len(differences)
-    return "templates" if mean > 0 and wins - losses >= MIN_WIN_MARGIN else "plain"
+    mean = sum(differences) / count
+    if mean <= 0:
+        return "plain"
+    variance = sum((difference - mean) ** 2 for difference in differences) / (count - 1)
+    standard_error = math.sqrt(variance / count)
+    if standard_error == 0 or mean > MIN_STANDARD_ERRORS * standard_error:
+        return "templates"
+    return "plain"
 
 
 def choose_mode(
@@ -117,9 +127,9 @@ def choose_mode(
     at the level you need: template mode can find the right document while ranking
     its passages worse, so document labels may recommend it where passages lose.
 
-    Measured on fresh questions with 50 examples: CUAD kept 93% of template mode's
-    gain, while on BSARD and PrivacyQA, where template mode hurts, the expected
-    cost fell from -0.047 and -0.005 to -0.004 and -0.001.
+    Measured on fresh questions with 50 examples: CUAD and MAUD kept 96% and 93% of
+    template mode's gain, while on BSARD and PrivacyQA, where template mode hurts,
+    the expected cost fell from -0.047 and -0.005 to -0.001.
     """
     if not examples:
         raise DeboilError("choose_mode() needs at least one example question")

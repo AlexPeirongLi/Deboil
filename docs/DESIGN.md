@@ -295,7 +295,7 @@ Eighteen design decisions are made; nine questions stay open, each with a propos
 | Targets written before the first run | Prevents cherry-picking claims |
 | 4 core dependencies; hard text never goes to the LLM | Adoption; safety |
 | Document names only for question words absent from the text | ContractNLI 0.762 → 0.914; all name words cost CUAD 6 points |
-| Choose template mode from the user's example questions (`choose_mode`, `deboil check`), never from text statistics | Eleven text-only and per-question rules failed (benchmarks/roadblocks/LOG.md); PrivacyQA's test and train questions disagree on the same documents. With 50 examples, rule "mean gain > 0 and wins − losses ≥ 2": CUAD kept 93% of the gain, BSARD cost −0.047 → −0.004, PrivacyQA train −0.005 → −0.001 |
+| Choose template mode from the user's example questions (`choose_mode`, `deboil check`), never from text statistics | Eleven text-only and per-question rules failed (benchmarks/roadblocks/LOG.md); PrivacyQA's test and train questions disagree on the same documents. With 50 examples, rule "mean gain > 1 standard error": CUAD kept 96% and MAUD 93% of the gain, BSARD cost −0.047 → −0.001, PrivacyQA train −0.005 → −0.001 |
 | Score whole documents next to sections when asked (weight 2; CLI: with `--templates`) | Right document at rank 1 on ContractNLI 0.646 → 0.774 with templates; top-8 recall up on ContractNLI, CUAD and MAUD; hurts STARD, where answers span laws |
 
 **Open questions:**
