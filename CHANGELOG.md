@@ -13,7 +13,8 @@ All notable changes are listed here. Versions follow [Semantic Versioning](https
   error above zero. Warns below 50 examples.
 - `deboil check PATH --questions questions.txt` and `guess_mode()`: a rougher
   guess from questions without answers. Suggests template mode when at least half
-  the questions contain a word found in at most two documents.
+  the questions contain a word found in at most two documents and in at least
+  two sections of one of them.
 
 ### Changed
 

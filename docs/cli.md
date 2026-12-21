@@ -72,10 +72,13 @@ the choice can go either way when the two modes are close.
 
 Without answers, `deboil check PATH --questions questions.txt` (one question
 per line) gives a rougher guess: it counts the questions that contain a word
-found in at most two of your files, that is, questions that say which document
-they mean. If at least half do, it suggests `--templates`. This matched the
-measured outcome on seven question sets from five collections, but statutes sat
-close to the line (43-46%), so confirm with `--examples` when you can.
+found in at most two of your files and in at least two sections of one of them,
+such as a party name, that is, questions that say which document they mean. A
+rare word found in one section only points to a passage and does not count. If
+at least half the questions name a document, it suggests `--templates`. This
+matched the measured outcome on eleven question sets from eight collections; the
+collections where template mode does not help stayed at or below 16%. It is still
+a guess, so confirm with `--examples` when you can.
 
 ## Scan options
 

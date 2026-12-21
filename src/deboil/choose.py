@@ -12,6 +12,7 @@ from __future__ import annotations
 import json
 import math
 import warnings
+from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -93,6 +94,7 @@ def read_examples(path: str | Path) -> list[Example]:
 
 NAMING_RATE_THRESHOLD = 0.5
 MAX_NAMING_DOCUMENTS = 2
+MIN_NAMING_SECTIONS = 2
 
 
 @dataclass(frozen=True)
@@ -117,12 +119,14 @@ def guess_mode(
     """Guess the mode from questions without answers.
 
     A question names a document when it contains a word (letters only, longer than
-    two characters) that appears in no more than two documents. Template mode helps
-    when most questions do: they say which of the look-alike documents they mean.
-    Matched the measured outcome on seven sets from five collections (NDAs, CUAD,
-    MAUD help; Belgian statutes, 10-K filings do not), but with few collections and
-    statutes close to the line (43-46% against 50%). Prefer ``choose_mode`` when you
-    have answers.
+    two characters) that appears in no more than two documents and in at least two
+    sections of one of them, like a party name. A rare word found in one section
+    only points to a passage, not a document. Template mode helps when most
+    questions name a document: they say which of the look-alike documents they mean.
+    Matched the measured outcome on eleven question sets from eight collections
+    (NDAs, CUAD, MAUD, LegalBench-RAG help; statutes, privacy policies, 10-K filings,
+    news do not; those stayed at or below 16% against 50%). Prefer ``choose_mode``
+    when you have answers.
     """
     if not questions:
         raise DeboilError("guess_mode() needs at least one question")
@@ -130,14 +134,21 @@ def guess_mode(
         raise DeboilError(f"{len(documents)} document names for {len(sections)} sections")
     if len(set(documents)) == len(documents):
         return ModeGuess("plain", len(questions), 0.0)
-    owners: dict[str, set[str]] = {}
+    section_counts: dict[str, Counter[str]] = {}
     for section, document in zip(sections, documents, strict=True):
         for word in set(query_tokens(section)):
-            owners.setdefault(word, set()).add(document)
+            section_counts.setdefault(word, Counter())[document] += 1
+
+    def names_a_document(word: str) -> bool:
+        counts = section_counts.get(word)
+        if not counts or len(counts) > MAX_NAMING_DOCUMENTS:
+            return False
+        return max(counts.values()) >= MIN_NAMING_SECTIONS
+
     named = 0
     for question in questions:
         words = [word for word in query_tokens(question) if word.isalpha() and len(word) > 2]
-        if any(0 < len(owners.get(word, ())) <= MAX_NAMING_DOCUMENTS for word in words):
+        if any(names_a_document(word) for word in words):
             named += 1
     rate = named / len(questions)
     mode: Mode = "templates" if rate >= NAMING_RATE_THRESHOLD else "plain"

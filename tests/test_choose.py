@@ -24,7 +24,7 @@ CLAUSES = [
 
 
 def look_alike_agreements(count=30):
-    """Agreements copied from one template; the party is named only in the first clause."""
+    """Agreements copied from one template; the party is named in the first and last clause."""
     generator = random.Random(0)
     filler = ["shall", "party", "agreement", "notice", "term", "written"]
     sections, ids, documents, examples = [], [], [], []
@@ -32,7 +32,11 @@ def look_alike_agreements(count=30):
         name = f"company{chr(97 + number // 5)}{chr(97 + number % 5)}"
         document = f"{name}.txt"
         for clause_number, clause in enumerate(CLAUSES, 1):
-            party = f" between {name} and the counterparty" if clause_number == 1 else ""
+            party = ""
+            if clause_number == 1:
+                party = f" between {name} and the counterparty"
+            elif clause_number == len(CLAUSES):
+                party = f" signed for {name}"
             sections.append(f"{clause}{party} {' '.join(generator.sample(filler, 2))}")
             ids.append(f"{document}#{clause_number}")
             documents.append(document)
@@ -150,6 +154,15 @@ def test_guess_mode_reads_whether_questions_name_a_document():
     assert guess.reason.startswith("try template mode")
     unnamed = ["Must confidential information be returned after termination?"] * 10
     assert guess_mode(sections, documents, unnamed).mode == "plain"
+
+
+def test_guess_mode_ignores_rare_words_that_point_to_one_passage():
+    sections, _, documents, _ = look_alike_agreements()
+    sections[7] += " including the zeppelin hangar"
+    questions = ["Is the zeppelin hangar confidential?"] * 10
+    assert guess_mode(sections, documents, questions).naming_rate == 0.0
+    sections[8] += " and the zeppelin hangar"
+    assert guess_mode(sections, documents, questions).naming_rate == 1.0
 
 
 def test_guess_mode_needs_documents_with_several_sections():
