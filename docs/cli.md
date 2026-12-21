@@ -75,10 +75,11 @@ per line) gives a rougher guess: it counts the questions that contain a word
 found in at most two of your files and in at least two sections of one of them,
 such as a party name, that is, questions that say which document they mean. A
 rare word found in one section only points to a passage and does not count. If
-at least half the questions name a document, it suggests `--templates`. This
-matched the measured outcome on eleven question sets from eight collections; the
-collections where template mode does not help stayed at or below 16%. It is still
-a guess: use 50 or more questions, and confirm with `--examples` when you can.
+at least half the questions name a document, it suggests `--templates`. In
+Chinese, character pairs count as words. This matched the measured outcome on
+twelve question sets from ten collections; legal and news collections where
+template mode does not help stayed at or below 16%, but Chinese statutes reached
+32% and Wikipedia 48%. It is still a guess: use 50 or more questions, and confirm with `--examples` when you can.
 
 ## Scan options
 

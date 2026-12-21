@@ -22,6 +22,7 @@ from deboil.errors import DeboilError
 from deboil.model import Deboil, DeboilWarning
 from deboil.score import SoftBM25
 from deboil.score.bm25 import query_tokens
+from deboil.tokenize import HAN_RUN
 
 MIN_STANDARD_ERRORS = 1.0
 RECOMMENDED_EXAMPLES = 50
@@ -121,11 +122,14 @@ def guess_mode(
     A question names a document when it contains a word (letters only, longer than
     two characters) that appears in no more than two documents and in at least two
     sections of one of them, like a party name. A rare word found in one section
-    only points to a passage, not a document. Template mode helps when most
-    questions name a document: they say which of the look-alike documents they mean.
-    Matched the measured outcome on eleven question sets from eight collections
-    (NDAs, CUAD, MAUD, LegalBench-RAG help; statutes, privacy policies, 10-K filings,
-    news do not; those stayed at or below 16% against 50%). Prefer ``choose_mode``
+    only points to a passage, not a document. In Chinese, character pairs count as
+    words. Template mode helps when most questions name a document: they say which
+    of the look-alike documents they mean. Matched the measured outcome on twelve
+    question sets from ten collections (NDAs, CUAD, MAUD, LegalBench-RAG help;
+    statutes, privacy policies, 10-K filings, news, Wikipedia do not). Legal and
+    news sets that do not need it stayed at or below 16%, but Chinese statutes
+    reached 32% and Wikipedia 48%, and no Chinese collection that needs template
+    mode was available to test. Prefer ``choose_mode``
     when you have answers. Use 50 or more questions: with 20, a sample from the
     collection closest to the line got the full set's answer 87% of the time.
     """
@@ -155,12 +159,19 @@ def guess_mode(
 
     named = 0
     for question in questions:
-        words = [word for word in query_tokens(question) if word.isalpha() and len(word) > 2]
+        words = [word for word in query_tokens(question) if _can_name(word)]
         if any(names_a_document(word) for word in words):
             named += 1
     rate = named / len(questions)
     mode: Mode = "templates" if rate >= NAMING_RATE_THRESHOLD else "plain"
     return ModeGuess(mode, len(questions), rate)
+
+
+def _can_name(word: str) -> bool:
+    """Words of three or more letters, or Chinese character pairs (the scoring tokens there)."""
+    if not word.isalpha():
+        return False
+    return len(word) > 2 or (len(word) == 2 and HAN_RUN.fullmatch(word) is not None)
 
 
 def decide(differences: Sequence[float]) -> Mode:

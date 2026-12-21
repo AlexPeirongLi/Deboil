@@ -168,6 +168,16 @@ def test_guess_mode_ignores_rare_words_that_point_to_one_passage():
 
 
 @pytest.mark.filterwarnings("ignore:only \\d+ questions")
+@pytest.mark.filterwarnings("ignore:only \\d+ questions")
+def test_guess_mode_counts_chinese_character_pairs():
+    sections = [f"{party}公司保密协议第{number}条" for party in "甲乙丙" for number in "一二"]
+    documents = [f"{party}.txt" for party in "甲乙丙" for _ in range(2)]
+    guess = guess_mode(sections, documents, ["甲公司的协议如何规定？"])
+    assert guess.naming_rate == 1.0
+    assert guess_mode(sections, documents, ["保密协议如何规定？"]).naming_rate == 0.0
+
+
+@pytest.mark.filterwarnings("ignore:only \\d+ questions")
 def test_guess_mode_needs_documents_with_several_sections():
     sections, ids, _, examples = look_alike_agreements()
     guess = guess_mode(sections, ids, [example.question for example in examples])
