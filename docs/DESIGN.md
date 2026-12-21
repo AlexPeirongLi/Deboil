@@ -162,6 +162,7 @@ YAML files with `protect` (never hidden: standard codes, article and law referen
 | `deboil clean PATH --out OUT` | Writes hard text or JSONL (id, text, hard\_text, share, spans) |
 | `deboil fit PATH --model m.deboil` | Saves the model; other commands take `--model` |
 | `deboil search PATH "question" --compare` | Plain BM25 and deboil side by side (the demo) |
+| `deboil check PATH --examples q.jsonl` | Tries plain search and `--templates` on labelled example questions and recommends one; `--questions q.txt` guesses from unlabelled questions |
 | `deboil bench DATASET` | Runs the benchmarks (`deboil[eval]`) |
 | `deboil allow "phrase" --pack my.yaml` | Adds a phrase to your allow list |
 | `deboil packs` | Lists the built-in rule packs |
@@ -294,6 +295,7 @@ Eighteen design decisions are made; nine questions stay open, each with a propos
 | Targets written before the first run | Prevents cherry-picking claims |
 | 4 core dependencies; hard text never goes to the LLM | Adoption; safety |
 | Document names only for question words absent from the text | ContractNLI 0.762 → 0.914; all name words cost CUAD 6 points |
+| Choose template mode from the user's example questions (`choose_mode`, `deboil check`), never from text statistics | Eleven text-only and per-question rules failed (benchmarks/roadblocks/LOG.md); PrivacyQA's test and train questions disagree on the same documents. With 50 examples, rule "mean gain > 1 standard error": CUAD kept 96% and MAUD 93% of the gain, BSARD cost −0.047 → −0.001, PrivacyQA train −0.005 → −0.001. Without answers: template mode when ≥ 50% of questions contain a word found in ≤ 2 documents (7/7 sets right, statutes at 43–46%) |
 | Score whole documents next to sections when asked (weight 2; CLI: with `--templates`) | Right document at rank 1 on ContractNLI 0.646 → 0.774 with templates; top-8 recall up on ContractNLI, CUAD and MAUD; hurts STARD, where answers span laws |
 
 **Open questions:**

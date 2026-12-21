@@ -5,6 +5,17 @@ All notable changes are listed here. Versions follow [Semantic Versioning](https
 
 ## Unreleased
 
+### Added
+
+- `deboil check PATH --examples questions.jsonl` and `choose_mode()`: run plain
+  search and template mode on example questions with known answers and recommend
+  one. Template mode is chosen only if its mean gain is more than one standard
+  error above zero. Warns below 50 examples.
+- `deboil check PATH --questions questions.txt` and `guess_mode()`: a rougher
+  guess from questions without answers. Suggests template mode when at least half
+  the questions contain a word found in at most two documents and in at least
+  two sections of one of them.
+
 ### Changed
 
 - Search can score whole documents: pass `documents=` (the source of each section)

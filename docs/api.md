@@ -15,6 +15,16 @@ a note in the changelog.
 
 ::: deboil.Hit
 
+::: deboil.choose_mode
+
+::: deboil.Example
+
+::: deboil.ModeChoice
+
+::: deboil.guess_mode
+
+::: deboil.ModeGuess
+
 ::: deboil.hard_text
 
 ::: deboil.similarity_matrix
